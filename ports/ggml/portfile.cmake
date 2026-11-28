@@ -183,6 +183,14 @@ if(GGML_CUDA)
     endif()
 endif()
 
+# Check the installed payload, including weak imports: -z defs alone does
+# not catch a missing __cxa_pure_virtual from the private CUDA runtime.
+if(VCPKG_TARGET_IS_LINUX AND (GGML_CUDA OR GGML_VULKAN OR GGML_OPENCL))
+    include("${CMAKE_CURRENT_LIST_DIR}/qvac-check-cxx-runtime.cmake")
+    file(GLOB QVAC_MODULES "${CURRENT_PACKAGES_DIR}/lib/libqvac-diffusion-ggml-*.so")
+    qvac_check_cxx_runtime(${QVAC_MODULES})
+endif()
+
 # Fix up the CMake package config installed by ggml's own build system.
 vcpkg_cmake_config_fixup(PACKAGE_NAME ggml CONFIG_PATH share/ggml)
 

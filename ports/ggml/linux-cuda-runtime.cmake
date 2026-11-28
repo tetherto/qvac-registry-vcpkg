@@ -65,9 +65,13 @@ function(qvac_isolate_cuda_runtime)
     set(cuda_exports "${CMAKE_CURRENT_BINARY_DIR}/qvac-cuda-exports.map")
     file(WRITE "${cuda_exports}" "{\n  global: ggml_backend_init; ggml_backend_score;\n  local: *;\n};\n")
     set_property(TARGET ggml-cuda APPEND PROPERTY LINK_DEPENDS "${cuda_exports}")
+    # A weak reference does not pull __cxa_pure_virtual from libstdc++.a.
+    # Force it in so this module owns its entire C++ runtime, even when the
+    # loading process has no C++ runtime mapped. -z defs permits weak imports.
     target_link_options(ggml-cuda PRIVATE
         "LINKER:--version-script=${cuda_exports}"
         -static-libstdc++
+        LINKER:--undefined=__cxa_pure_virtual
         LINKER:--exclude-libs,ALL
         LINKER:-z,defs)
 endfunction()
