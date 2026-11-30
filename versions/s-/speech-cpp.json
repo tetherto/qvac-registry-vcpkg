@@ -1,6 +1,26 @@
 {
   "versions": [
     {
+      "git-tree": "b87f40fc94d5076e03f0c08cfa7a28c90384e61d",
+      "version-date": "2026-11-25",
+      "port-version": 0
+    },
+    {
+      "git-tree": "2761a4f979d75812ed60208783c9e144ddc9fee0",
+      "version-date": "2026-11-19",
+      "port-version": 0
+    },
+    {
+      "git-tree": "3f2d2b2f0a88f72a5f0cb4b9fd87bbbd2981fdbd",
+      "version-date": "2026-11-18",
+      "port-version": 0
+    },
+    {
+      "git-tree": "2996013ab97e03dd7a74dd0b964a613283c95a6d",
+      "version-date": "2026-11-13",
+      "port-version": 0
+    },
+    {
       "git-tree": "de3466d70bb8188e16786671b1b154aae009b562",
       "version-date": "2026-11-11",
       "port-version": 0

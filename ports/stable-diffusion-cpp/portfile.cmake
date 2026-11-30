@@ -13,20 +13,32 @@
 # on Android and desktop Linux the GPU backends are dlopen'd modules
 # (hybrid GGML_BACKEND_DL, see the ggml port).
 #
-# Verified 2026-11-01 engine, including QVAC compatibility and video fixes.
+# 2026-11-01 engine with guarded per-context VAE/H3 controls (engine PR #64),
+# Flux.2 VAE convolution fixes (engine PRs #65, #67) and optional Core ML
+# UNet/TAE decoder sidecars (engine PR #69, SD_COREML, off by default),
+# Flux.2 Metal VAE probing (engine PR #70), Strix H3 integration/docs
+# (engine PR #72), Fibo reference-image capability reporting (engine PR #74),
+# the SDXL Core ML UNet sidecar with chunked and mixed-bit models and the
+# Metal GroupNorm fix for batched CFG (engine PR #73).
 # WebP/WebM support auto-disables: upstream vendors them as git submodules
 # under thirdparty/, which GitHub REF tarballs do not contain
 # (SD_WEBP_DEFAULT/SD_WEBM_DEFAULT fall back to OFF).
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO tetherto/qvac-ext-stable-diffusion.cpp
-    REF 29f8fe63dc44c7bd4353dc0a71b4910e4b33e272
-    SHA512 46c4c165685b7cfec4607bcbcd709eca8b8558b683fe9e7474799a53cee327c26b3c00030b092d0c325122db04cb06e9f0cfab24cce0b191a00d40a811495f43
+    REF 484c0959f8f76cbc93177a3478800f24441271eb
+    SHA512 b20d5ed41cdf0094fce3a5a1792bc4ad6de90b26a4cdb1cfe23b5ca94f77144d2b7eeadc2c0a51694cc074f408449a21a84170c831e7a502baf585fdd2041263
 )
 
 # Only build Release — debug builds are not needed for the prebuild and can
 # fail with MSVC iterator-debug-level mismatches.
 set(VCPKG_BUILD_TYPE release)
+
+vcpkg_check_features(
+    OUT_FEATURE_OPTIONS FEATURE_OPTIONS
+    FEATURES
+        coreml SD_COREML
+)
 
 set(SD_LTO OFF)
 if(VCPKG_TARGET_IS_WINDOWS)
@@ -42,6 +54,7 @@ vcpkg_cmake_configure(
         -DSD_BUILD_SHARED_LIBS=OFF
         -DSD_USE_SYSTEM_GGML=ON
         -DSD_LTO=${SD_LTO}
+        ${FEATURE_OPTIONS}
 )
 
 vcpkg_cmake_install()
@@ -59,6 +72,17 @@ file(INSTALL
     "${CMAKE_CURRENT_LIST_DIR}/stable-diffusion-cppConfigVersion.cmake"
     DESTINATION "${CURRENT_PACKAGES_DIR}/share/stable-diffusion-cpp"
 )
+# The coreml sidecars call into Core ML from the static library, so
+# consumers need the frameworks on their link line.
+if("coreml" IN_LIST FEATURES)
+    file(APPEND "${CURRENT_PACKAGES_DIR}/share/stable-diffusion-cpp/stable-diffusion-cppConfig.cmake" [[
+
+set_property(TARGET stable-diffusion::stable-diffusion APPEND PROPERTY
+    INTERFACE_LINK_LIBRARIES
+        "-framework CoreML" "-framework Foundation" "-framework Accelerate"
+)
+]])
+endif()
 
 vcpkg_fixup_pkgconfig()
 

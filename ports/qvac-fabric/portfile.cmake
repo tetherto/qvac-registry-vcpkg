@@ -2,7 +2,7 @@ vcpkg_from_github(
   OUT_SOURCE_PATH SOURCE_PATH
   REPO tetherto/qvac-fabric-llm.cpp
   REF v${VERSION}
-  SHA512 66c8a41b44794765ce6a73979482b74fe27a48fac7b8adaee32c57f43a701e7560fa2778e384fc14996fb19564f270d16b822ee0f2eeb9d08ce8a64bff741cb5
+  SHA512 83b76d20646dd4696c8154cbc7df917cde51f448756f612fbb9c1a7135bdc322c89b72756ec08440dd9ee4c7cfc477e3c7a1e9445af767dc1776bd8e56d7dfb6
 )
 
 # Upstream CMake options only — passed through to vcpkg_cmake_configure.
@@ -208,6 +208,27 @@ if(BUILD_CUDA_BACKEND)
   if(QVAC_CUDA_MODULE_SUFFIX)
     list(APPEND PLATFORM_OPTIONS "-DGGML_CUDA_MODULE_SUFFIX=${QVAC_CUDA_MODULE_SUFFIX}")
   endif()
+  # CUTLASS block-scaled MXFP4/NVFP4 matmuls for Blackwell (sm_120f/sm_121f),
+  # used at run time only on those GPUs. It needs CUDA 12.9+, so the Jetson
+  # 12.6 module is left out. FetchContent is disconnected, so vcpkg fetches
+  # the headers, and the tag must match the one fabric pins.
+  if(NOT BUILD_CUDA_JETSON_BACKEND)
+    set(QVAC_CUTLASS_REF "v4.7.0")
+    file(READ "${SOURCE_PATH}/ggml/src/ggml-cuda/CMakeLists.txt" _qvac_cuda_cmake)
+    string(REGEX MATCH "cutlass\\.git[ \t\r\n]+GIT_TAG[ \t]+([^ \t\r\n]+)" _ "${_qvac_cuda_cmake}")
+    if(NOT CMAKE_MATCH_1 STREQUAL QVAC_CUTLASS_REF)
+      message(FATAL_ERROR "qvac-fabric: fabric pins CUTLASS '${CMAKE_MATCH_1}', port fetches ${QVAC_CUTLASS_REF}")
+    endif()
+    vcpkg_from_github(
+      OUT_SOURCE_PATH QVAC_CUTLASS_SOURCE_PATH
+      REPO NVIDIA/cutlass
+      REF ${QVAC_CUTLASS_REF}
+      SHA512 0725370991c997c1285e205f3ead58e2bb234974e50073a59698cb4f960aeffc2f70c15765c746826bd30d8a88ae5a2b26011878120196ba40dc65f739ab5b8f
+    )
+    list(APPEND PLATFORM_OPTIONS
+      -DGGML_CUDA_CUTLASS=ON
+      "-DFETCHCONTENT_SOURCE_DIR_CUTLASS=${QVAC_CUTLASS_SOURCE_PATH}")
+  endif()
   # Fabric's NVRTC pass fuses each graph's elementwise ops into generated
   # kernels (GGML_CUDA_NVRTC_FUSION=0 turns it off at run time). The module
   # then links libnvrtc beside cudart and cuBLAS, and caches the kernels under
@@ -406,6 +427,17 @@ if(VCPKG_TARGET_IS_LINUX AND DL_BACKENDS)
     list(APPEND QVAC_RUNTIME_OPTIONS WITH_XDNA)
   endif()
   qvac_check_cxx_runtime(${QVAC_RUNTIME_OPTIONS} ${QVAC_MODULES})
+
+  # The release modules ship in the npm platform packages, which npm caps in
+  # size. dlopen needs only the dynamic symbols, so drop the static symbol
+  # table; debug modules keep theirs.
+  find_program(QVAC_STRIP NAMES llvm-strip strip REQUIRED)
+  file(GLOB QVAC_RELEASE_MODULES "${CURRENT_PACKAGES_DIR}/lib/libqvac-ggml-*.so")
+  foreach(_qvac_module IN LISTS QVAC_RELEASE_MODULES)
+    execute_process(
+      COMMAND "${QVAC_STRIP}" --strip-unneeded "${_qvac_module}"
+      COMMAND_ERROR_IS_FATAL ANY)
+  endforeach()
 endif()
 
 if(BUILD_LLAMA)
@@ -496,6 +528,9 @@ if (VCPKG_LIBRARY_LINKAGE MATCHES "static")
 endif()
 
 set(QVAC_LICENSE_FILES "${SOURCE_PATH}/LICENSE")
+if(QVAC_CUTLASS_SOURCE_PATH)
+  list(APPEND QVAC_LICENSE_FILES "${QVAC_CUTLASS_SOURCE_PATH}/LICENSE.txt")
+endif()
 if(BUILD_XDNA_BACKEND)
   list(APPEND QVAC_LICENSE_FILES
     "${SOURCE_PATH}/ggml/src/ggml-xdna/LICENSE"

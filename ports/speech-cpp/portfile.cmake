@@ -7,12 +7,13 @@
 #   speech-cpp[audiogen]  -> engines/audiogen        (package `audiogen-cpp`)
 #
 # The repo-root CMakeLists.txt is the superbuild this port drives: it resolves
-# ONE system ggml (find_package(ggml) from the ggml-speech port) and hands it
-# to every enabled engine, so the whole stack shares a single ggml pin — the
-# ggml/ tree vendored inside the whisper subtree is never compiled. Backend
-# selection (metal / vulkan / opencl / cuda) is therefore expressed purely as
-# ggml-speech features in vcpkg.json; the GGML_* flags passed below only steer
-# engine-side gating (e.g. which GPU paths the engines consider validated).
+# ONE system ggml (find_package(ggml) from the qvac-fabric port, the ggml the
+# LLM stack ships) and hands it to every enabled engine, so the whole stack
+# shares a single ggml pin — the ggml/ tree vendored inside the whisper subtree
+# is never compiled. Backend selection (metal / vulkan / opencl / cuda / webgpu)
+# is therefore expressed purely as qvac-fabric features in vcpkg.json; the
+# GGML_* flags passed below only steer engine-side gating (e.g. which GPU paths
+# the engines consider validated).
 #
 # Upstream whisper.cpp v1.9.1+ ships its own C-API `parakeet` (lib/libparakeet.*,
 # lib/cmake/parakeet/, parakeet.pc) which collides with engines/parakeet. The
@@ -31,8 +32,8 @@ set(VCPKG_BUILD_TYPE release)
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO tetherto/qvac-fabric-speech.cpp
-    REF 10bd445f52edb58969137e805177f6725d09958d
-    SHA512 b286978419c872b235afd20a5947a4b4dff201bc8289ff1ec978304c08a019d3d2a25d6e278b0188b3ca21fef6bc7f10d7841a4387ac72e8d9ac1d8694a6490e
+    REF a26e6e2650d6a0670cb910d27278d707bc2db85f
+    SHA512 9a4761dd78058781d688ae54356bb78b05db2d785855a69b21f240e5bedb9e5c199845bcd8e8f72a3c10c490608fa53deef5ce12795a8b030a00116c48b94913
     HEAD_REF master
 )
 
@@ -72,7 +73,7 @@ if (NOT SPEECH_ENABLED_ENGINES)
         "features: ${SPEECH_ENGINE_FEATURE_LIST}.")
 endif()
 
-# Engine-side GPU gating (the actual backends are compiled into ggml-speech;
+# Engine-side GPU gating (the actual backends are compiled into qvac-fabric;
 # see the header comment). The coreml feature fans out to every engine that
 # has an Apple Core ML sidecar: the Parakeet encoder, the Audio8 codec
 # synthesis stack (tts) and the ACE-Step VAE decoder (audiogen). Each flag is
@@ -100,10 +101,10 @@ function(speech_refuse_hexagon_ggml ggml_config)
     set(hexagon_enabled "${CMAKE_MATCH_1}")
     if(hexagon_enabled)
         message(FATAL_ERROR
-            "speech-cpp: the installed ggml-speech was built with GGML_HEXAGON="
+            "speech-cpp: the installed qvac-fabric ggml was built with GGML_HEXAGON="
             "${hexagon_enabled} (${ggml_config}). The Hexagon backend is not released "
             "with the speech addons, so speech-cpp must not be built against it. "
-            "Rebuild ggml-speech without the GGML_HEXAGON override.")
+            "Rebuild qvac-fabric without the GGML_HEXAGON override.")
     endif()
 endfunction()
 
