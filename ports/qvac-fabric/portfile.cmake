@@ -72,10 +72,11 @@ else()
 endif()
 
 # Core ML FFN sidecar, opt-in via 'coreml-ffn' (vcpkg.json limits it to macOS
-# and pulls in gpu-backends and llama). Fabric links it against the Metal
-# backend, which macOS builds statically (no GGML_BACKEND_DL). The option also
-# compiles GGML_METAL_CUSTOM_OPS into ggml-metal, so only consumers that run
-# the sidecar request it. LLAMA_COREML stays off: no EmbeddingGemma sidecar.
+# and iOS and pulls in gpu-backends and llama). Fabric links it against the
+# Metal backend, which Apple builds link statically (no GGML_BACKEND_DL). The
+# option also compiles GGML_METAL_CUSTOM_OPS into ggml-metal, so only consumers
+# that run the sidecar request it. LLAMA_COREML stays off: no EmbeddingGemma
+# sidecar.
 if(BUILD_COREML_FFN)
   message(STATUS "qvac-fabric: coreml-ffn ON - building the Core ML FFN sidecar")
   list(APPEND PLATFORM_OPTIONS -DLLAMA_COREML_FFN=ON)
@@ -198,13 +199,11 @@ if(BUILD_CUDA_BACKEND)
     -DGGML_CUDA=ON
     "-DCMAKE_CUDA_ARCHITECTURES=${QVAC_CUDA_ARCHS}"
     "-DCMAKE_CUDA_COMPILER=${NVCC_EXECUTABLE}"
-    # Graphs and flash attention stay on whatever ggml defaults to. The
-    # flash-attention K/V quant pairs are ggml's own GGML_CUDA_FA_QUANTS
-    # default, as in a llama.cpp build: that list only moves with the fabric
-    # source, which changes the port hash, so one cache identity is still one
-    # module.
+    # Flash attention is compiled for every K/V cache type pair, not only
+    # ggml's default list, so any quantized K/V cache runs it on the GPU.
     -DGGML_CUDA_GRAPHS=ON
-    -DGGML_CUDA_FA=ON)
+    -DGGML_CUDA_FA=ON
+    -DGGML_CUDA_FA_QUANTS=all)
   if(QVAC_CUDA_MODULE_SUFFIX)
     list(APPEND PLATFORM_OPTIONS "-DGGML_CUDA_MODULE_SUFFIX=${QVAC_CUDA_MODULE_SUFFIX}")
   endif()
@@ -231,10 +230,11 @@ if(BUILD_CUDA_BACKEND)
   endif()
   # Fabric's NVRTC pass fuses each graph's elementwise ops into generated
   # kernels (GGML_CUDA_NVRTC_FUSION=0 turns it off at run time). The module
-  # then links libnvrtc beside cudart and cuBLAS, and caches the kernels under
-  # ~/.cache/ggml-nvrtc. Linux CUDA 13 only: the Jetson and Windows modules
-  # are not built with it yet.
-  if(VCPKG_TARGET_IS_LINUX AND NOT BUILD_CUDA_JETSON_BACKEND)
+  # then links NVRTC beside cudart and cuBLAS, so the toolkit must include it,
+  # and caches the kernels under ~/.cache/ggml-nvrtc, or %LOCALAPPDATA%\ggml-nvrtc
+  # on Windows, where nvrtc64_*.dll loads from the same %CUDA_PATH%\bin\x64 as
+  # cudart. CUDA 13 only: the Jetson module is not built with it.
+  if((VCPKG_TARGET_IS_LINUX OR VCPKG_TARGET_IS_WINDOWS) AND NOT BUILD_CUDA_JETSON_BACKEND)
     list(APPEND PLATFORM_OPTIONS -DGGML_CUDA_NVRTC_FUSION=ON)
   endif()
   # The CUDA host compiler and -allow-unsupported-compiler come from the

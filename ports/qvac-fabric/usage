@@ -27,8 +27,14 @@ links it dynamically to match XRT. Both use the same CMake configure.
 No NPU is required to compile. The XDNA module and its kernel artifacts must
 be installed together. Hosts without XRT skip the optional module.
 
-qvac-fabric[coreml-ffn] (macOS) builds the Qwen3.8-27B Core ML FFN sidecar;
-llama_supports_coreml_ffn() then returns true. A common_params with
+qvac-fabric[cuda-backend] compiles flash attention for every K/V cache type
+pair. The Linux and Windows CUDA 13 modules also build the NVRTC fusion pass,
+so the CUDA toolkit used to build them must include NVRTC (cuda_nvrtc), and
+the Windows module needs nvrtc64_*.dll beside cudart in %CUDA_PATH%\bin\x64 at
+load time. GGML_CUDA_NVRTC_FUSION=0 turns the pass off at run time.
+
+qvac-fabric[coreml-ffn] (macOS, iOS) builds the Qwen3.8-27B Core ML FFN
+sidecar; llama_supports_coreml_ffn() then returns true. A common_params with
 coreml_ffn set turns it on in common_init_from_params. Static consumers link
 the CoreML, Foundation and Metal frameworks. The first load compiles 4.5-9 GB
 of Core ML programs into the cache directory (coreml_ffn_cache, default

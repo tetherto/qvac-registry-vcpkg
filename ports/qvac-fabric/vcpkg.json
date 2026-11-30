@@ -1,6 +1,7 @@
 {
   "name": "qvac-fabric",
   "version": "12032.2.0",
+  "port-version": 1,
   "description": "LLM inference in C/C++",
   "homepage": "https://github.com/tetherto/qvac-fabric-llm.cpp",
   "license": "MIT",
@@ -24,8 +25,8 @@
   ],
   "features": {
     "coreml-ffn": {
-      "description": "Build fabric's Core ML FFN sidecar (LLAMA_COREML_FFN): with --coreml-ffn, part of each Qwen3.8-27B FFN runs on the Neural Engine during prompt processing while Metal runs the rest; other models stay on Metal. macOS only. It also compiles GGML_METAL_CUSTOM_OPS into the Metal backend and links CoreML, Foundation and Metal into llama. The EmbeddingGemma sidecar (LLAMA_COREML) is not built.",
-      "supports": "osx",
+      "description": "Build fabric's Core ML FFN sidecar (LLAMA_COREML_FFN): with --coreml-ffn, part of each Qwen3.8-27B FFN runs on the Neural Engine during prompt processing while Metal runs the rest; other models stay on Metal. macOS and iOS only. It also compiles GGML_METAL_CUSTOM_OPS into the Metal backend and links CoreML, Foundation and Metal into llama. The EmbeddingGemma sidecar (LLAMA_COREML) is not built.",
+      "supports": "osx | ios",
       "dependencies": [
         {
           "name": "qvac-fabric",
