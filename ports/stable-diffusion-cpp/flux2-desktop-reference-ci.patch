@@ -1,0 +1,152 @@
+diff --git a/docs/coreml.md b/docs/coreml.md
+index e82f174..cbb4367 100644
+--- a/docs/coreml.md
++++ b/docs/coreml.md
+@@ -204,6 +204,8 @@ Each chunk loads only the weights it uses; converting one peaks at 9-12 GB of me
+
+ For `--ref-image` editing, add `--reference` to the export command for all five chunks and write them to a separate directory. Point `--coreml-diffusion` at that directory and pass one reference image the same size as the output. The reference export supports fixed and increasing positions, which coincide for one reference. The original export supports text-to-image and `--init-img` generation.
+
++On macOS 15 or later, the FLUX.2 reference denoiser selects Core ML CPU + GPU by default for exports with at least 48×48 reference latent tokens (768×768 pixels). Set `SD_COREML_COMPUTE_UNITS` to select the compute units explicitly. The text encoder and decoder use the existing Core ML defaults.
++
+ `--sizes 512x512,1024x1024` (multiples of 16) exports every chunk with one function per size (`flux_<W>x<H>`), as for the UNet [below](#several-sizes-in-one-file): the sizes share one copy of the weights, so the folder stays about the same size. Only the first chunk reads the fixture, for its example values at the fixture's size; the text length (512 tokens) is the same at every size. sd-cli picks the function that matches `-W`/`-H`, loads it when a generation at that size starts and releases the one used before, so one size's ANE programs are resident at a time; each size costs its own ANE compile on first use. Give the TAEF2 decoder the same sizes (`convert_tae_decoder.py --size 512x512,1024x1024`). coremltools' `save_multifunction` cannot merge iOS 17 palettized models as it is, so the script merges them with a patched copy of its loader and writer (see `save_multifunction` in the script).
+
+ Tested at 512x512, 768x768 and 1024x1024. On an M2 MacBook Air with `--coreml-te`, a step takes 1.75, 4.8 and 9.1 s (Metal: 5.2, 10.3 and 25-50 s). At 1024x1024 (4,608 tokens) the exporter splits each single-stream block's fused input projection into three and applies QK-norm and RoPE to the text and image tokens separately; over all 4,608 tokens at once, the ANE compiler rejects the first and runs the second on the CPU. The ANE compile cache does not keep the 1024x1024 programs, so each new process compiles them again (2-3 minutes on an M2); 512 and 768 load from the cache in about 3 s.
+diff --git a/src/flux_coreml.mm b/src/flux_coreml.mm
+index 0c51bf9..fdd5bcd 100644
+--- a/src/flux_coreml.mm
++++ b/src/flux_coreml.mm
+@@ -6,8 +6,10 @@
+
+ #import <CoreML/CoreML.h>
+ #import <Foundation/Foundation.h>
++#import <TargetConditionals.h>
+
+ #include <chrono>
++#include <cstdlib>
+ #include <cstring>
+ #include <map>
+ #include <memory>
+@@ -29,6 +31,7 @@
+     // earlier chunks, which are passed on without conversion.
+     std::vector<NSURL*> urls;
+     MLComputeUnits compute_units;
++    bool automatic_compute_units;
+     std::vector<FluxFunction> functions;
+     std::mutex prediction_mutex;
+ };
+@@ -139,10 +142,47 @@ bool check_stages(const std::vector<MLModelDescription*>& stages, const std::str
+                                  : "?";
+     }
+
+-    // Loads f's chunks and releases the other functions', so one resolution's Neural Engine programs are
++#if TARGET_OS_OSX
++    static NSArray<NSNumber*>* single_function_reference_shape(const std::vector<NSURL*>& urls) {
++        if (@available(macOS 15.0, *)) {
++            for (NSURL* url : urls) {
++                MLModelAsset* asset = [MLModelAsset modelAssetWithURL:url error:nil];
++                if (!asset)
++                    continue;
++                __block MLModelDescription* description = nil;
++                dispatch_semaphore_t done              = dispatch_semaphore_create(0);
++                [asset modelDescriptionWithCompletionHandler:^(MLModelDescription* result, NSError*) {
++                    description = result;
++                    dispatch_semaphore_signal(done);
++                }];
++                dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
++                NSArray<NSNumber*>* shape = description.inputDescriptionsByName[@"reference_latent"].multiArrayConstraint.shape;
++                if (shape)
++                    return shape;
++            }
++        }
++        return nil;
++    }
++
++    static MLComputeUnits function_compute_units(const FluxCoreMLModel& model, const FluxFunction& f) {
++        if (!model.automatic_compute_units)
++            return model.compute_units;
++        NSArray<NSNumber*>* shape = f.name.empty() ? single_function_reference_shape(model.urls) : f.reference;
++        // A 768x768 reference adds 48x48 latent tokens. These large attention graphs run faster on the GPU.
++        if (shape.count == 4 && shape[2].doubleValue * shape[3].doubleValue >= 48 * 48)
++            return MLComputeUnitsCPUAndGPU;
++        return model.compute_units;
++    }
++#endif
++
++    // Loads f's chunks and releases the other functions', so one resolution's Core ML programs are
+     // resident at a time (iOS counts them against the app's memory limit).
+     bool load_function(FluxCoreMLModel* model, FluxFunction& f, std::string* error) {
+-        MLModelConfiguration* config = sd_coreml::model_config(model->compute_units, f.name, "coreml flux");
++        MLComputeUnits units = model->compute_units;
++#if TARGET_OS_OSX
++        units = function_compute_units(*model, f);
++#endif
++        MLModelConfiguration* config = sd_coreml::model_config(units, f.name, "coreml flux");
+         if (!config) {
+             *error = "multifunction models need iOS 18 / macOS 15";
+             return false;
+@@ -168,9 +208,10 @@ bool load_function(FluxCoreMLModel* model, FluxFunction& f, std::string* error)
+         f.latent    = input_shape(descriptions, @"latent");
+         f.reference = input_shape(descriptions, @"reference_latent");
+         f.stages    = stages;
+-        if (!f.name.empty())
+-            LOG_INFO("coreml flux: loaded %s (%s) in %.2f s", f.name.c_str(), size_name(f.latent).c_str(),
+-                     std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
++        LOG_INFO("coreml flux: loaded %s (%s), compute units %s in %.2f s",
++                 f.name.empty() ? "default function" : f.name.c_str(), size_name(f.latent).c_str(),
++                 sd_coreml::compute_units_name(units),
++                 std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+         return true;
+     }
+
+@@ -200,9 +241,11 @@ bool load_function(FluxCoreMLModel* model, FluxFunction& f, std::string* error)
+             }
+         }
+         auto result = std::make_unique<FluxCoreMLModel>();
+-        // CPU and Neural Engine unless SD_COREML_COMPUTE_UNITS says otherwise, as for the other sidecars.
++        // A function can choose CPU and GPU for large reference models when there is no explicit override.
+         // A float32 export (export_flux2_klein_coreml.py convert) needs SD_COREML_COMPUTE_UNITS=all.
+-        result->compute_units = sd_coreml::compute_units_from_env();
++        const char* override_units      = std::getenv("SD_COREML_COMPUTE_UNITS");
++        result->automatic_compute_units = !override_units || !*override_units;
++        result->compute_units           = sd_coreml::compute_units_from_env();
+         for (const std::string& chunk : paths) {
+             NSURL* url = sd_coreml::compiled_model_url(chunk, "coreml flux");
+             if (!url) {
+@@ -240,7 +283,7 @@ bool load_function(FluxCoreMLModel* model, FluxFunction& f, std::string* error)
+         std::string sizes;
+         for (const FluxFunction& f : result->functions)
+             sizes += " " + flux_coreml_detail::size_name(f.latent);
+-        LOG_INFO("coreml flux: %zu stage(s), %zu function(s), WxH:%s, compute units %s", paths.size(),
++        LOG_INFO("coreml flux: %zu stage(s), %zu function(s), WxH:%s, base compute units %s", paths.size(),
+                  result->functions.size(), sizes.c_str(), sd_coreml::compute_units_name(result->compute_units));
+         return result.release();
+     }
+@@ -293,7 +336,8 @@ bool flux_coreml_predict(FluxCoreMLModel* model,
+             return false;
+         NSMutableDictionary<NSString*, MLFeatureValue*>* values = [NSMutableDictionary dictionary];
+         id<MLFeatureProvider> result                            = nil;
+-        for (MLModel* stage in function->stages) {
++        for (NSUInteger i = 0; i < function->stages.count; ++i) {
++            MLModel* stage = function->stages[i];
+             NSDictionary<NSString*, MLFeatureDescription*>* descriptions =
+                 stage.modelDescription.inputDescriptionsByName;
+             NSMutableDictionary<NSString*, MLFeatureValue*>* feed =
+@@ -342,7 +386,17 @@ bool flux_coreml_predict(FluxCoreMLModel* model,
+             }
+             result = [stage predictionFromFeatures:provider error:&ns_error];
+             if (!result) {
+-                *error = ns_error ? ns_error.localizedDescription.UTF8String : "Core ML prediction failed";
++                *error = "chunk " + std::to_string(i + 1) + ": ";
++                if (ns_error) {
++                    *error += ns_error.localizedDescription.UTF8String;
++                    *error += " (" + std::string(ns_error.domain.UTF8String) + " " +
++                              std::to_string(ns_error.code) + ")";
++                    NSError* underlying = ns_error.userInfo[NSUnderlyingErrorKey];
++                    if (underlying)
++                        *error += ": " + std::string(underlying.localizedDescription.UTF8String);
++                } else {
++                    *error += "Core ML prediction failed";
++                }
+                 return false;
+             }
+             for (NSString* name in result.featureNames) {

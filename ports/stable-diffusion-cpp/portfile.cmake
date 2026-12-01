@@ -26,8 +26,9 @@
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO tetherto/qvac-ext-stable-diffusion.cpp
-    REF 484c0959f8f76cbc93177a3478800f24441271eb
-    SHA512 b20d5ed41cdf0094fce3a5a1792bc4ad6de90b26a4cdb1cfe23b5ca94f77144d2b7eeadc2c0a51694cc074f408449a21a84170c831e7a502baf585fdd2041263
+    REF 63defb70a4be0ec1f75238df5b0ae75ff950ed8f
+    SHA512 9491aef32f9933a14f0dfe3b9333840d6fecb1da806be31eed3f5d5472701500769e9bb926dc49b346adabf7dfab6c8e2fdc11fb76e3e3c60512266a3326b996
+    PATCHES flux2-desktop-reference-ci.patch
 )
 
 # Only build Release — debug builds are not needed for the prebuild and can
