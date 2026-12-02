@@ -1,11 +1,11 @@
 vcpkg_from_github(
   OUT_SOURCE_PATH SOURCE_PATH
   REPO tetherto/qvac-ext-marian-dev
-  # da6ff8fd + QVAC-28896: createLoggers() no longer installs std::terminate and
+  # da6ff8fd + QVAC-28896 (tetherto/qvac-ext-marian-dev#17): createLoggers() no longer installs std::terminate and
   # SIGSEGV/SIGFPE handlers unless marian::setInstallErrorHandlers(true) is called,
   # so a host process (a JVM, for one) keeps its own signal handlers.
-  REF 73b90b27b43bffdc2e6ccecfe42500ede55bcff3
-  SHA512 ad5f497106c7fc011fa54ebd2945b1ec474bc9450433437c65aba90a2790b3e1c3db7be100804354443f3e29f2926295c991c5e0e8e1fee234989a3f7e2f9273
+  REF 00695e647c2422e40ad67e1b2b47562baf2dda7a
+  SHA512 b5ad0988cd7cfbe77d7eedcc5381b516bbebe860384bdd1b406c2d2d1ae702f1d0b29a3febcb27839f7e2ed30eaba434b207315ca9962a2017d9d291a86c4aca
 )
 
 # Marian defaults to `set(BUILD_ARCH native CACHE STRING ...)` and splices it
