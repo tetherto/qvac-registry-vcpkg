@@ -12,7 +12,16 @@ vcpkg_check_features(
     force-profiler FORCE_GGML_VK_PERF_LOGGER
     llama BUILD_LLAMA
     vector-index GGML_VECTOR_INDEX
+    server-context QVAC_FABRIC_SERVER_CONTEXT
 )
+
+# server-context builds upstream's tools/server execution library on its own
+# (no HTTP server, UI, CLI or executable). @qvac/decision-ggml builds this port
+# with it and links the archive statically.
+# It is part of the llama tree, so it needs the llama feature (common + mtmd).
+if("server-context" IN_LIST FEATURES AND NOT "llama" IN_LIST FEATURES)
+  message(FATAL_ERROR "qvac-fabric: the server-context feature requires the llama feature")
+endif()
 
 # Portfile-only feature flags (drive PLATFORM_OPTIONS; not upstream cache vars).
 vcpkg_check_features(
