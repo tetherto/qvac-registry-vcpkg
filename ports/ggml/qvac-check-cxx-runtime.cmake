@@ -1,5 +1,5 @@
 # Fails when a Linux module links a shared C++ runtime or leaves C++ runtime
-# symbols for the loading process to provide. The modules link libc++
+# symbols for the loading process to provide. The modules link their C++ runtime
 # statically and are dlopen'd by hosts that need not map any C++ runtime
 # (bare-sidecar maps none), so either defect makes the module load only in
 # some processes, and the addon then falls back to CPU without an error.
@@ -32,7 +32,7 @@ function(qvac_check_cxx_runtime)
   list(REMOVE_ITEM _modules "")
   list(LENGTH _modules _module_count)
   if(_module_count EQUAL 0)
-    message(FATAL_ERROR "ggml-speech: no modules to check for a C++ runtime dependency")
+    message(FATAL_ERROR "ggml: no modules to check for a C++ runtime dependency")
   endif()
   find_program(QVAC_NM NAMES llvm-nm nm REQUIRED)
   find_program(QVAC_READELF NAMES llvm-readelf readelf REQUIRED)
@@ -85,9 +85,9 @@ function(qvac_check_cxx_runtime)
     endif()
   endforeach()
   if(_failures)
-    message(FATAL_ERROR "ggml-speech: modules depend on a C++ runtime the loading process may not have:${_failures}")
+    message(FATAL_ERROR "ggml: modules depend on a C++ runtime the loading process may not have:${_failures}")
   endif()
-  message(STATUS "ggml-speech: ${_module_count} modules carry no C++ runtime dependency (${QVAC_NM}, ${QVAC_READELF})")
+  message(STATUS "ggml: ${_module_count} modules carry no C++ runtime dependency (${QVAC_NM}, ${QVAC_READELF})")
 endfunction()
 
 if(CMAKE_SCRIPT_MODE_FILE STREQUAL CMAKE_CURRENT_LIST_FILE)

@@ -5,67 +5,17 @@ A [vcpkg](https://vcpkg.io/) custom registry used by QVAC projects. It provides 
 ## What’s in this registry
 
 - **QVAC packages**: `qvac-lib-inference-addon-cpp`, `qvac-lint-cpp`
-- **Inference / ML**: `llama-cpp`, `qvac-fabric`, `speech-cpp`, `stable-diffusion-cpp`, `tokenizers-cpp`, `sentencepiece`
-- **ggml flavours**: `ggml`, `ggml-speech`
+- **Inference / ML**: `llama-cpp`, `qvac-fabric`, `stable-diffusion-cpp`, `tokenizers-cpp`, `sentencepiece`
+- **ggml flavours**: `ggml`
 - **Build / runtime deps**: `vcpkg-cmake`, `vcpkg-cmake-config`, `vcpkg-cmake-get-vars`, `abseil`, `cpuinfo`, `opencl`, `opencl-headers`, `protobuf`, `re2`, and others
 
 Exact versions and baselines are defined in `versions/baseline.json`.
 
 The ONNX Runtime stack — `onnxruntime`, `onnx`, and the `eigen3`, `pybind11`, `xnnpack` and `pthreadpool` ports that existed only to pin its dependency versions — was removed once its sole consumer, the `@qvac/onnx` addon, was retired from tetherto/qvac. Manifests naming those ports no longer resolve, whatever baseline they pin; all four supporting ports are available from the official vcpkg registry instead.
 
-### The speech stack: `speech-cpp`
+### The speech stack
 
-`speech-cpp` is an umbrella port over [qvac-fabric-speech.cpp](https://github.com/tetherto/qvac-fabric-speech.cpp) (formerly `qvac-ext-lib-whisper.cpp`): one source pin for the whole speech stack, with the engines selected as features and every engine linking the single `qvac-fabric` ggml, the same ggml the LLM stack ships.
-
-| Feature | Engine | `find_package` | Imported target |
-|---|---|---|---|
-| `whisper` | whisper.cpp transcription | `whisper` | `whisper::whisper` |
-| `parakeet` | Parakeet ASR + diarization | `qvac-parakeet` | `qvac::parakeet` |
-| `tts` | Chatterbox, Supertonic, CosyVoice3, Parler, Audio8, LavaSR | `tts-cpp` | `tts-cpp::tts-cpp` |
-| `audiogen` | ACE-Step music generation | `audiogen-cpp` | `audiogen-cpp::audiogen-cpp` |
-
-Backend features (`metal`, `vulkan`, `opencl`, `cuda`, `webgpu`) fan out to the matching `qvac-fabric` features (`gpu-backends` for Metal, Vulkan and OpenCL, `cuda-backend`, `webgpu`), so a manifest entry like the one below resolves one shared `qvac-fabric` with unified features:
-
-```json
-{
-  "name": "speech-cpp",
-  "default-features": false,
-  "features": ["whisper", "parakeet", "vulkan"]
-}
-```
-
-`webgpu` is opt-in on every platform and builds Google Dawn from the `dawn` port of microsoft/vcpkg, which this registry does not carry. A consumer that enables it pins Dawn itself:
-
-- Add `dawn`, `vulkan-headers`, `vulkan-utility-libraries` and `vcpkg-get-python-packages` to the microsoft/vcpkg entry's `packages` in `vcpkg-configuration.json`. The override below resolves `dawn` even when that entry's baseline predates the port.
-- Pin `dawn` to `20260410.140140` in the manifest's `overrides`. It is the version the fabric `ggml-webgpu` compiles against; 20260911 changed the uncaptured-error callback signature.
-- List `dawn` as a top-level dependency with `"default-features": false`. vcpkg only honours that flag in the top-level manifest, and Dawn's Linux defaults (`x11`, `gl`, `gles`) need X11 development headers on the build host. `qvac-fabric[webgpu]` still requests the `vulkan` or `metal` feature it needs.
-
-```json
-{
-  "dependencies": [
-    { "name": "dawn", "default-features": false },
-    { "name": "speech-cpp", "default-features": false, "features": ["tts", "webgpu"] }
-  ],
-  "overrides": [
-    { "name": "dawn", "version": "20260410.140140" }
-  ]
-}
-```
-
-`speech-cpp[audiogen]` includes the explicit full MiniMax Core ML runtime on
-macOS, enabling `AUDIOGEN_MINIMAX_COREML` alongside ACE-Step and MiniMax.
-At runtime set both `coreml_profile_dir` and `coreml_compute_units`; the full
-stateful runtime requires macOS 15+. Linux, Windows and mobile builds keep
-this runtime disabled. The existing `coreml` feature still controls the
-engines' automatic sidecars independently.
-
-Run the speech feature-routing regression tests with CMake and vcpkg installed:
-
-```bash
-VCPKG_ROOT=/path/to/vcpkg python3 -m unittest discover -s tests -p test_speech_cpp_features.py
-```
-
-`speech-cpp` replaced the per-engine `whisper-cpp`, `parakeet-cpp`, `tts-cpp` and `audiogen-cpp` ports, which pinned the same upstream repo at four different commits. Those ports were removed once every consumer had migrated, so manifests that still name them no longer resolve — depend on the matching `speech-cpp` feature instead.
+The speech engines (whisper, Parakeet, TTS and audiogen) live in [qvac-fabric-llm.cpp](https://github.com/tetherto/qvac-fabric-llm.cpp) under `engines/speech`, and the QVAC speech addons compile them from that source against the `qvac-fabric` ggml. The `speech-cpp` umbrella port and the `ggml-speech` port were removed once no consumer depended on them, as were the per-engine `whisper-cpp`, `parakeet-cpp`, `tts-cpp` and `audiogen-cpp` ports before them. Manifests naming any of those ports no longer resolve, whatever baseline they pin.
 
 ### The diffusion stack: `stable-diffusion-cpp` and `ggml`
 
@@ -102,8 +52,7 @@ this setting changes the public tensor layout. MOSS requires an external
            "qvac-lib-inference-addon-cpp",
            "qvac-lint-cpp",
            "llama-cpp",
-           "speech-cpp",
-           "ggml-speech"
+           "qvac-fabric"
          ]
        }
      ]
@@ -138,9 +87,3 @@ this setting changes the public tensor layout. MOSS requires an external
 | 2 | Add this registry in `vcpkg-configuration.json` with `kind: "git"`, `repository`: `https://github.com/tetherto/qvac-registry-vcpkg.git`, and a `baseline` (e.g. `main` or a commit/tag). |
 | 3 | List needed packages in `"packages"` or use `["*"]` to allow all. |
 | 4 | Add the ports you need in your `vcpkg.json` or install them via the vcpkg CLI. |
-
-## Optional Whisper Core ML acceleration
-
-`speech-cpp[whisper,coreml]` enables the Whisper encoder and retains fallback
-when its optional sidecar is absent. The native loaded state is available
-through `whisper_encoder_on_coreml`.

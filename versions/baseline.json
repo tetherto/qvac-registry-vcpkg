@@ -22,11 +22,7 @@
     },
     "ggml": {
       "baseline": "2026-11-01",
-      "port-version": 1
-    },
-    "ggml-speech": {
-      "baseline": "2026-10-27",
-      "port-version": 1
+      "port-version": 2
     },
     "hip": {
       "baseline": "7.13.0",
@@ -61,7 +57,7 @@
       "port-version": 0
     },
     "qvac-fabric": {
-      "baseline": "12032.0.1",
+      "baseline": "12032.2.0",
       "port-version": 0
     },
     "qvac-lib-inference-addon-cpp": {
@@ -86,10 +82,6 @@
     },
     "simd-utils": {
       "baseline": "1.0.0",
-      "port-version": 0
-    },
-    "speech-cpp": {
-      "baseline": "2026-11-25",
       "port-version": 0
     },
     "ssplit": {
