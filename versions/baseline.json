@@ -57,8 +57,8 @@
       "port-version": 0
     },
     "qvac-fabric": {
-      "baseline": "12032.4.0",
-      "port-version": 1
+      "baseline": "12032.5.0",
+      "port-version": 0
     },
     "qvac-lib-inference-addon-cpp": {
       "baseline": "1.7.0",
