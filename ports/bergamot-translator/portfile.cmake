@@ -9,6 +9,7 @@ vcpkg_from_github(
   SHA512 6d8098c951a671477247b2bcb50f94f7120eea3a91359954e9e9c4fe2f21f91654dbcb539cdbb720c6b1f665f08471ca21e14e0baaa795d18500633be33831a2
   PATCHES
     remove_build_type_flag.patch
+    respect-msvc-runtime.patch
 )
 
 vcpkg_cmake_configure(
