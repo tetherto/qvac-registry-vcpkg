@@ -360,10 +360,11 @@ else()
   message(STATUS "qvac-fabric: rpc-rdma feature OFF - building RPC over TCP only")
 endif()
 
-# speech builds the engines under engines/speech against the in-tree ggml and
-# installs them as static archives. The addons own the process-wide ggml
-# logger, so the engines must not install theirs. OpenMP stays off to match
-# the ggml build above.
+# speech builds the engines under engines/speech against the in-tree ggml.
+# whisper, qvac-parakeet and audiogen-cpp follow the triplet's library linkage;
+# tts-cpp is always static. The addons own the process-wide ggml logger, so
+# the engines must not install theirs. OpenMP stays off to match the ggml
+# build above.
 set(SPEECH_OPTIONS)
 if(FABRIC_BUILD_SPEECH)
   list(APPEND SPEECH_OPTIONS
@@ -426,6 +427,16 @@ if(FABRIC_BUILD_SPEECH)
   vcpkg_cmake_config_fixup(
     PACKAGE_NAME qvac-parakeet
     CONFIG_PATH lib/cmake/qvac-parakeet)
+
+  # The exported targets name the Apple frameworks by the build machine's SDK
+  # path, and upstream's whisper.pc names the ggml libraries of a plain static
+  # build. Link the frameworks by name and give whisper.pc the ggml link line
+  # qvac-parakeet.pc derives from the built ggml targets.
+  include("${CMAKE_CURRENT_LIST_DIR}/qvac-speech-package-fixups.cmake")
+  qvac_relocate_speech_frameworks("${CURRENT_PACKAGES_DIR}/share")
+  qvac_fix_speech_pkgconfig(
+    "${CURRENT_PACKAGES_DIR}/lib/pkgconfig"
+    "${CURRENT_PACKAGES_DIR}/debug/lib/pkgconfig")
 endif()
 
 if(BUILD_CUDA_BACKEND)
