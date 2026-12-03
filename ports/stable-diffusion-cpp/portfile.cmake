@@ -19,15 +19,16 @@
 # Flux.2 Metal VAE probing (engine PR #70), Strix H3 integration/docs
 # (engine PR #72), Fibo reference-image capability reporting (engine PR #74),
 # the SDXL Core ML UNet sidecar with chunked and mixed-bit models and the
-# Metal GroupNorm fix for batched CFG (engine PR #73).
+# Metal GroupNorm fix for batched CFG (engine PR #73), plus FLUX.2 Core ML
+# iOS loading and reference denoising (engine PRs #87 and #88).
 # WebP/WebM support auto-disables: upstream vendors them as git submodules
 # under thirdparty/, which GitHub REF tarballs do not contain
 # (SD_WEBP_DEFAULT/SD_WEBM_DEFAULT fall back to OFF).
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO tetherto/qvac-ext-stable-diffusion.cpp
-    REF 484c0959f8f76cbc93177a3478800f24441271eb
-    SHA512 b20d5ed41cdf0094fce3a5a1792bc4ad6de90b26a4cdb1cfe23b5ca94f77144d2b7eeadc2c0a51694cc074f408449a21a84170c831e7a502baf585fdd2041263
+    REF 521d92b78c7a7fce5c5b7d2897a95c85a5eb6802
+    SHA512 d49110b9f7dc9ae74b2a6bac92d42f2ef8d5b14ff1e6f78002c0a1a2a6d2b3034ae542008a6658474d29830cdff6d0344e51f5e6d71e0ca5d92dc8359dc29ed6
 )
 
 # Only build Release — debug builds are not needed for the prebuild and can
