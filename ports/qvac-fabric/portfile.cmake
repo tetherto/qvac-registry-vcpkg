@@ -13,6 +13,7 @@ vcpkg_check_features(
     llama BUILD_LLAMA
     vector-index GGML_VECTOR_INDEX
     server-context QVAC_FABRIC_SERVER_CONTEXT
+    speech FABRIC_BUILD_SPEECH
 )
 
 # server-context builds upstream's tools/server execution library on its own
@@ -359,6 +360,35 @@ else()
   message(STATUS "qvac-fabric: rpc-rdma feature OFF - building RPC over TCP only")
 endif()
 
+# speech builds the engines under engines/speech against the in-tree ggml and
+# installs them as static archives. The addons own the process-wide ggml
+# logger, so the engines must not install theirs. OpenMP stays off to match
+# the ggml build above.
+set(SPEECH_OPTIONS)
+if(FABRIC_BUILD_SPEECH)
+  list(APPEND SPEECH_OPTIONS
+    -DSPEECH_BUILD_TESTS=OFF
+    -DSPEECH_BUILD_EXECUTABLES=OFF
+    -DWHISPER_FORWARD_GGML_LOG=OFF
+    -DPARAKEET_FORWARD_GGML_LOG=OFF
+    -DPARAKEET_OPENMP=OFF
+    -DTTS_CPP_OPENMP=OFF
+    -DPARAKEET_CCACHE=OFF
+    -DTTS_CPP_CCACHE=OFF
+    -DAUDIOGEN_CCACHE=OFF)
+  if(VCPKG_TARGET_IS_OSX OR VCPKG_TARGET_IS_IOS)
+    list(APPEND SPEECH_OPTIONS
+      -DWHISPER_COREML=ON
+      -DWHISPER_COREML_ALLOW_FALLBACK=ON
+      -DPARAKEET_COREML=ON
+      -DTTS_CPP_COREML=ON
+      -DAUDIOGEN_COREML=ON)
+  endif()
+  if(VCPKG_TARGET_IS_OSX)
+    list(APPEND SPEECH_OPTIONS -DAUDIOGEN_MINIMAX_COREML=ON)
+  endif()
+endif()
+
 vcpkg_cmake_configure(
   SOURCE_PATH "${SOURCE_PATH}"
   DISABLE_PARALLEL_CONFIGURE
@@ -382,11 +412,21 @@ vcpkg_cmake_configure(
     ${PLATFORM_OPTIONS}
     ${WEBGPU_OPTIONS}
     ${FEATURE_OPTIONS}
+    ${SPEECH_OPTIONS}
 )
 
 vcpkg_cmake_install()
 vcpkg_cmake_config_fixup(
   PACKAGE_NAME ggml)
+
+if(FABRIC_BUILD_SPEECH)
+  foreach(_qvac_speech_package IN ITEMS whisper tts-cpp audiogen-cpp)
+    vcpkg_cmake_config_fixup(PACKAGE_NAME ${_qvac_speech_package})
+  endforeach()
+  vcpkg_cmake_config_fixup(
+    PACKAGE_NAME qvac-parakeet
+    CONFIG_PATH lib/cmake/qvac-parakeet)
+endif()
 
 if(BUILD_CUDA_BACKEND)
   set(QVAC_CUDA_MODULE "${CURRENT_PACKAGES_DIR}/lib/${VCPKG_TARGET_SHARED_LIBRARY_PREFIX}qvac-ggml-cuda${QVAC_CUDA_MODULE_SUFFIX}${VCPKG_TARGET_SHARED_LIBRARY_SUFFIX}")

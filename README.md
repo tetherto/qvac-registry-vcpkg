@@ -15,7 +15,7 @@ The ONNX Runtime stack — `onnxruntime`, `onnx`, and the `eigen3`, `pybind11`, 
 
 ### The speech stack
 
-The speech engines (whisper, Parakeet, TTS and audiogen) live in [qvac-fabric-llm.cpp](https://github.com/tetherto/qvac-fabric-llm.cpp) under `engines/speech`, and the QVAC speech addons compile them from that source against the `qvac-fabric` ggml. The `speech-cpp` umbrella port and the `ggml-speech` port were removed once no consumer depended on them, as were the per-engine `whisper-cpp`, `parakeet-cpp`, `tts-cpp` and `audiogen-cpp` ports before them. Manifests naming any of those ports no longer resolve, whatever baseline they pin.
+The speech engines (whisper, Parakeet, TTS and audiogen) live in [qvac-fabric-llm.cpp](https://github.com/tetherto/qvac-fabric-llm.cpp) under `engines/speech`, and the QVAC speech addons compile them from that source against the `qvac-fabric` ggml. The `qvac-fabric` port also builds them through its `speech` feature, which installs the `whisper`, `qvac-parakeet`, `tts-cpp` and `audiogen-cpp` CMake packages as static archives. The `speech-cpp` umbrella port and the `ggml-speech` port were removed once no consumer depended on them, as were the per-engine `whisper-cpp`, `parakeet-cpp`, `tts-cpp` and `audiogen-cpp` ports before them. Manifests naming any of those ports no longer resolve, whatever baseline they pin.
 
 ### The diffusion stack: `stable-diffusion-cpp` and `ggml`
 
