@@ -44,6 +44,9 @@ must ship next to the executable together with the ggml libraries:
       whisper::whisper qvac::parakeet tts-cpp::tts-cpp audiogen-cpp::audiogen-cpp)
 
 The engines do not install a ggml log callback; the host owns the ggml logger.
+tts-cpp links no BLAS. It links MeCab from the mecab port for Japanese text
+preprocessing, and find_package(tts-cpp) imports mecab::mecab, except on
+UWP and Windows on ARM where the mecab port is unsupported.
 whisper.pc and qvac-parakeet.pc carry the link line of the installed ggml;
 tts-cpp and audiogen-cpp are CMake-only. On Apple the exported targets link
 CoreML, Foundation and the other frameworks by name, from the consumer's SDK.

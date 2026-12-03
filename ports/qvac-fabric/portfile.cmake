@@ -364,9 +364,17 @@ endif()
 # whisper, qvac-parakeet and audiogen-cpp follow the triplet's library linkage;
 # tts-cpp is always static. The addons own the process-wide ggml logger, so
 # the engines must not install theirs. OpenMP stays off to match the ggml
-# build above.
+# build above. tts-cpp probes the host for cblas.h and MeCab: the BLAS probe
+# is answered here so no host BLAS is linked, and MeCab comes from the mecab
+# port wherever that port is supported and is switched off elsewhere.
 set(SPEECH_OPTIONS)
+set(SPEECH_WITH_MECAB OFF)
 if(FABRIC_BUILD_SPEECH)
+  if(NOT VCPKG_TARGET_IS_UWP AND NOT (VCPKG_TARGET_IS_WINDOWS AND VCPKG_TARGET_ARCHITECTURE MATCHES "^arm"))
+    set(SPEECH_WITH_MECAB ON)
+  else()
+    list(APPEND SPEECH_OPTIONS -DMECAB_LIBRARY=OFF)
+  endif()
   list(APPEND SPEECH_OPTIONS
     -DSPEECH_BUILD_TESTS=OFF
     -DSPEECH_BUILD_EXECUTABLES=OFF
@@ -374,6 +382,7 @@ if(FABRIC_BUILD_SPEECH)
     -DPARAKEET_FORWARD_GGML_LOG=OFF
     -DPARAKEET_OPENMP=OFF
     -DTTS_CPP_OPENMP=OFF
+    -DTTS_CPP_HAS_CBLAS_H=OFF
     -DPARAKEET_CCACHE=OFF
     -DTTS_CPP_CCACHE=OFF
     -DAUDIOGEN_CCACHE=OFF)
@@ -431,12 +440,17 @@ if(FABRIC_BUILD_SPEECH)
   # The exported targets name the Apple frameworks by the build machine's SDK
   # path, and upstream's whisper.pc names the ggml libraries of a plain static
   # build. Link the frameworks by name and give whisper.pc the ggml link line
-  # qvac-parakeet.pc derives from the built ggml targets.
+  # qvac-parakeet.pc derives from the built ggml targets, plus whisper's own
+  # Core ML library where one is installed. tts-cpp exports mecab::mecab
+  # without importing it, so its package config finds mecab.
   include("${CMAKE_CURRENT_LIST_DIR}/qvac-speech-package-fixups.cmake")
   qvac_relocate_speech_frameworks("${CURRENT_PACKAGES_DIR}/share")
   qvac_fix_speech_pkgconfig(
     "${CURRENT_PACKAGES_DIR}/lib/pkgconfig"
     "${CURRENT_PACKAGES_DIR}/debug/lib/pkgconfig")
+  if(SPEECH_WITH_MECAB)
+    qvac_declare_tts_mecab_dependency("${CURRENT_PACKAGES_DIR}/share/tts-cpp/tts-cppConfig.cmake")
+  endif()
 endif()
 
 if(BUILD_CUDA_BACKEND)

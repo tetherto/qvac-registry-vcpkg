@@ -41,6 +41,14 @@ PKGCONFIG_CFLAGS = 'Cflags: "-I${includedir}"\n'
 SHARED_CORE_LIBS = "-lqvac-ggml-1 -lqvac-ggml-base-1"
 PRIVATE_LIBS = "Libs.private: -framework CoreML -framework Foundation"
 
+TTS_THREADS = "find_dependency(Threads)\n"
+TTS_CONFIG = (
+    "include(CMakeFindDependencyMacro)\n"
+    "find_dependency(ggml CONFIG)\n"
+    + TTS_THREADS
+    + 'include("${CMAKE_CURRENT_LIST_DIR}/tts-cppTargets.cmake")\n'
+)
+
 SMOKE_SOURCES = {
     "whisper": (
         "#include <whisper/whisper.h>\n"
@@ -53,16 +61,19 @@ SMOKE_SOURCES = {
 }
 
 
-def run_command(case, args, env=None):
+def run_command(case, args, env=None, success=True):
     result = subprocess.run(args, text=True, capture_output=True, env=env)
-    case.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    if success:
+        case.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    else:
+        case.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
     return result.stdout
 
 
-def run_fixup(case, root, call):
+def run_fixup(case, root, call, success=True):
     script = root / "fixup.cmake"
     script.write_text('include("' + str(FIXUPS) + '")\n' + call + "\n")
-    run_command(case, ["cmake", "-P", str(script)])
+    run_command(case, ["cmake", "-P", str(script)], success=success)
 
 
 def write_pkgconfig(directory, name, libs):
@@ -105,6 +116,43 @@ class SpeechPackageFixups(unittest.TestCase):
             self.assertIn("Name: whisper\n", whisper)
             self.assertIn(PKGCONFIG_CFLAGS, whisper)
             self.assertNotIn("-lggml ", whisper)
+
+    def test_whisper_pkgconfig_names_the_installed_coreml_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pkgconfig = Path(directory) / "lib" / "pkgconfig"
+            pkgconfig.mkdir(parents=True)
+            (pkgconfig.parent / "libwhisper.coreml.a").write_text("")
+            write_pkgconfig(pkgconfig, "qvac-parakeet", 'Libs: "-L${libdir}" -lqvac-parakeet -lggml\n')
+            write_pkgconfig(pkgconfig, "whisper", UPSTREAM_WHISPER_LIBS)
+            run_fixup(self, Path(directory), 'qvac_fix_speech_pkgconfig("' + str(pkgconfig) + '")')
+            whisper = (pkgconfig / "whisper.pc").read_text()
+            self.assertIn('Libs: "-L${libdir}" -lwhisper -lwhisper.coreml -lggml\n', whisper)
+
+    def test_whisper_pkgconfig_omits_an_absent_coreml_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pkgconfig = Path(directory) / "lib" / "pkgconfig"
+            pkgconfig.mkdir(parents=True)
+            write_pkgconfig(pkgconfig, "qvac-parakeet", 'Libs: "-L${libdir}" -lqvac-parakeet -lggml\n')
+            write_pkgconfig(pkgconfig, "whisper", UPSTREAM_WHISPER_LIBS)
+            run_fixup(self, Path(directory), 'qvac_fix_speech_pkgconfig("' + str(pkgconfig) + '")')
+            self.assertNotIn("whisper.coreml", (pkgconfig / "whisper.pc").read_text())
+
+    def test_tts_config_finds_mecab(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / "tts-cppConfig.cmake"
+            config.write_text(TTS_CONFIG)
+            run_fixup(self, root, 'qvac_declare_tts_mecab_dependency("' + str(config) + '")')
+            self.assertEqual(
+                config.read_text(),
+                TTS_CONFIG.replace(TTS_THREADS, TTS_THREADS + "find_dependency(mecab CONFIG)\n"))
+
+    def test_tts_config_without_its_anchor_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / "tts-cppConfig.cmake"
+            config.write_text("find_dependency(ggml CONFIG)\n")
+            run_fixup(self, root, 'qvac_declare_tts_mecab_dependency("' + str(config) + '")', success=False)
 
     def test_missing_pkgconfig_directory_is_skipped(self):
         with tempfile.TemporaryDirectory() as directory:
