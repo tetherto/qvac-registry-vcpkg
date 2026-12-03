@@ -20,15 +20,16 @@
 # (engine PR #72), Fibo reference-image capability reporting (engine PR #74),
 # the SDXL Core ML UNet sidecar with chunked and mixed-bit models and the
 # Metal GroupNorm fix for batched CFG (engine PR #73), plus FLUX.2 Core ML
-# iOS loading and reference denoising (engine PRs #87 and #88).
+# iOS loading and reference denoising (engine PRs #87 and #88), and the
+# MiniMax-H3 Automatic EasyCache policy on DGX Spark (engine PR #86).
 # WebP/WebM support auto-disables: upstream vendors them as git submodules
 # under thirdparty/, which GitHub REF tarballs do not contain
 # (SD_WEBP_DEFAULT/SD_WEBM_DEFAULT fall back to OFF).
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO tetherto/qvac-ext-stable-diffusion.cpp
-    REF 521d92b78c7a7fce5c5b7d2897a95c85a5eb6802
-    SHA512 d49110b9f7dc9ae74b2a6bac92d42f2ef8d5b14ff1e6f78002c0a1a2a6d2b3034ae542008a6658474d29830cdff6d0344e51f5e6d71e0ca5d92dc8359dc29ed6
+    REF 51de6729165d6a4710eb97ba380cf100a5fe3fef
+    SHA512 66f7d5177a560321ce0bec86feb391c755be8638e1d662a2e586428cffc32eea5ce647b050e50ef1a5fa162f3eaf817b91d198a988bf78752b1c21df8537b3dd
 )
 
 # Only build Release — debug builds are not needed for the prebuild and can
