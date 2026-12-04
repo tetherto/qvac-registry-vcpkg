@@ -1,36 +1,14 @@
 # stable-diffusion.cpp vcpkg overlay port
 #
-# Builds the stable-diffusion.cpp inference library and links against the
-# system-installed ggml (provided by the separate ggml overlay port, pinned
-# from the same engine branch date).
-#
-# Installed artefacts:
-#   include/stable-diffusion.h   (main C API)
-#   lib/libstable-diffusion.a    (static library)
-#   share/stable-diffusion-cpp/  (CMake package config)
-#
-# GPU backend selection is handled at runtime via ggml's backend registry;
-# on Android and desktop Linux the GPU backends are dlopen'd modules
-# (hybrid GGML_BACKEND_DL, see the ggml port).
-#
-# 2026-11-01 engine with guarded per-context VAE/H3 controls (engine PR #64),
-# Flux.2 VAE convolution fixes (engine PRs #65, #67) and optional Core ML
-# UNet/TAE decoder sidecars (engine PR #69, SD_COREML, off by default),
-# Flux.2 Metal VAE probing (engine PR #70), Strix H3 integration/docs
-# (engine PR #72), Fibo reference-image capability reporting (engine PR #74),
-# the SDXL Core ML UNet sidecar with chunked and mixed-bit models and the
-# Metal GroupNorm fix for batched CFG (engine PR #73), plus FLUX.2 Core ML
-# iOS loading and reference denoising (engine PRs #87 and #88), and the
-# MiniMax-H3 Automatic EasyCache policy on DGX Spark (engine PR #86).
-# WebP/WebM support auto-disables: upstream vendors them as git submodules
-# under thirdparty/, which GitHub REF tarballs do not contain
-# (SD_WEBP_DEFAULT/SD_WEBM_DEFAULT fall back to OFF).
+# Build the engine from the merged Fabric tree against the registry ggml port.
+# The latter supplies the 160-byte tensor ABI and diffusion GPU backends.
 vcpkg_from_github(
-    OUT_SOURCE_PATH SOURCE_PATH
-    REPO tetherto/qvac-ext-stable-diffusion.cpp
-    REF 51de6729165d6a4710eb97ba380cf100a5fe3fef
-    SHA512 66f7d5177a560321ce0bec86feb391c755be8638e1d662a2e586428cffc32eea5ce647b050e50ef1a5fa162f3eaf817b91d198a988bf78752b1c21df8537b3dd
+    OUT_SOURCE_PATH FABRIC_SOURCE_PATH
+    REPO tetherto/qvac-fabric-llm.cpp
+    REF d72fdfcf70fd3f1747caa8b8bbdbb2265b8f80e3
+    SHA512 120f2d865cd9043dbec9d6360923c3804f66a9c5fa14b58796a323aa11f8cf9f01b1cc828ba33805e45620ae0cefc504e97ec75a075f67720f3950aaf8e2b530
 )
+set(SOURCE_PATH "${FABRIC_SOURCE_PATH}/engines/diffusion")
 
 # Only build Release — debug builds are not needed for the prebuild and can
 # fail with MSVC iterator-debug-level mismatches.

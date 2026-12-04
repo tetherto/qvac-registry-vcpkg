@@ -1,9 +1,9 @@
 {
   "name": "stable-diffusion-cpp",
   "version-date": "2026-11-01",
-  "port-version": 6,
+  "port-version": 7,
   "description": "Diffusion model inference in pure C/C++ (SD1.x, SD2.x, SDXL, SD3, FLUX, MOSS-Image, Wan, Ideogram, ...)",
-  "homepage": "https://github.com/tetherto/qvac-ext-stable-diffusion.cpp",
+  "homepage": "https://github.com/tetherto/qvac-fabric-llm.cpp/tree/temp-12429/engines/diffusion",
   "license": "MIT",
   "dependencies": [
     {
