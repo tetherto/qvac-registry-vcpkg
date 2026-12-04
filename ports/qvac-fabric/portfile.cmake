@@ -13,6 +13,7 @@ vcpkg_check_features(
     llama BUILD_LLAMA
     vector-index GGML_VECTOR_INDEX
     server-context QVAC_FABRIC_SERVER_CONTEXT
+    speech FABRIC_BUILD_SPEECH
 )
 
 # server-context builds upstream's tools/server execution library on its own
@@ -359,6 +360,45 @@ else()
   message(STATUS "qvac-fabric: rpc-rdma feature OFF - building RPC over TCP only")
 endif()
 
+# speech builds the engines under engines/speech against the in-tree ggml.
+# whisper, qvac-parakeet and audiogen-cpp follow the triplet's library linkage;
+# tts-cpp is always static. The addons own the process-wide ggml logger, so
+# the engines must not install theirs. OpenMP stays off to match the ggml
+# build above. tts-cpp probes the host for cblas.h and MeCab: the BLAS probe
+# is answered here so no host BLAS is linked, and MeCab comes from the mecab
+# port wherever that port is supported and is switched off elsewhere.
+set(SPEECH_OPTIONS)
+set(SPEECH_WITH_MECAB OFF)
+if(FABRIC_BUILD_SPEECH)
+  if(NOT VCPKG_TARGET_IS_UWP AND NOT (VCPKG_TARGET_IS_WINDOWS AND VCPKG_TARGET_ARCHITECTURE MATCHES "^arm"))
+    set(SPEECH_WITH_MECAB ON)
+  else()
+    list(APPEND SPEECH_OPTIONS -DMECAB_LIBRARY=OFF)
+  endif()
+  list(APPEND SPEECH_OPTIONS
+    -DSPEECH_BUILD_TESTS=OFF
+    -DSPEECH_BUILD_EXECUTABLES=OFF
+    -DWHISPER_FORWARD_GGML_LOG=OFF
+    -DPARAKEET_FORWARD_GGML_LOG=OFF
+    -DPARAKEET_OPENMP=OFF
+    -DTTS_CPP_OPENMP=OFF
+    -DTTS_CPP_HAS_CBLAS_H=OFF
+    -DPARAKEET_CCACHE=OFF
+    -DTTS_CPP_CCACHE=OFF
+    -DAUDIOGEN_CCACHE=OFF)
+  if(VCPKG_TARGET_IS_OSX OR VCPKG_TARGET_IS_IOS)
+    list(APPEND SPEECH_OPTIONS
+      -DWHISPER_COREML=ON
+      -DWHISPER_COREML_ALLOW_FALLBACK=ON
+      -DPARAKEET_COREML=ON
+      -DTTS_CPP_COREML=ON
+      -DAUDIOGEN_COREML=ON)
+  endif()
+  if(VCPKG_TARGET_IS_OSX)
+    list(APPEND SPEECH_OPTIONS -DAUDIOGEN_MINIMAX_COREML=ON)
+  endif()
+endif()
+
 vcpkg_cmake_configure(
   SOURCE_PATH "${SOURCE_PATH}"
   DISABLE_PARALLEL_CONFIGURE
@@ -382,11 +422,36 @@ vcpkg_cmake_configure(
     ${PLATFORM_OPTIONS}
     ${WEBGPU_OPTIONS}
     ${FEATURE_OPTIONS}
+    ${SPEECH_OPTIONS}
 )
 
 vcpkg_cmake_install()
 vcpkg_cmake_config_fixup(
   PACKAGE_NAME ggml)
+
+if(FABRIC_BUILD_SPEECH)
+  foreach(_qvac_speech_package IN ITEMS whisper tts-cpp audiogen-cpp)
+    vcpkg_cmake_config_fixup(PACKAGE_NAME ${_qvac_speech_package})
+  endforeach()
+  vcpkg_cmake_config_fixup(
+    PACKAGE_NAME qvac-parakeet
+    CONFIG_PATH lib/cmake/qvac-parakeet)
+
+  # The exported targets name the Apple frameworks by the build machine's SDK
+  # path, and upstream's whisper.pc names the ggml libraries of a plain static
+  # build. Link the frameworks by name and give whisper.pc the ggml link line
+  # qvac-parakeet.pc derives from the built ggml targets, plus whisper's own
+  # Core ML library where one is installed. tts-cpp exports mecab::mecab
+  # without importing it, so its package config finds mecab.
+  include("${CMAKE_CURRENT_LIST_DIR}/qvac-speech-package-fixups.cmake")
+  qvac_relocate_speech_frameworks("${CURRENT_PACKAGES_DIR}/share")
+  qvac_fix_speech_pkgconfig(
+    "${CURRENT_PACKAGES_DIR}/lib/pkgconfig"
+    "${CURRENT_PACKAGES_DIR}/debug/lib/pkgconfig")
+  if(SPEECH_WITH_MECAB)
+    qvac_declare_tts_mecab_dependency("${CURRENT_PACKAGES_DIR}/share/tts-cpp/tts-cppConfig.cmake")
+  endif()
+endif()
 
 if(BUILD_CUDA_BACKEND)
   set(QVAC_CUDA_MODULE "${CURRENT_PACKAGES_DIR}/lib/${VCPKG_TARGET_SHARED_LIBRARY_PREFIX}qvac-ggml-cuda${QVAC_CUDA_MODULE_SUFFIX}${VCPKG_TARGET_SHARED_LIBRARY_SUFFIX}")
