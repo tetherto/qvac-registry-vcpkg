@@ -19,8 +19,8 @@ The speech engines (whisper, Parakeet, TTS and audiogen) live in [qvac-fabric-ll
 
 ### The diffusion stack: `stable-diffusion-cpp` and `ggml`
 
-The `2026-11-01` ports pair the verified engine (including MOSS-Image and
-QVAC compatibility fixes) with its matching GGML source. Both use
+The `stable-diffusion-cpp` port builds `engines/diffusion` from
+`qvac-fabric-llm.cpp` and links it to the registry’s diffusion `ggml` port. Both use
 `GGML_MAX_NAME=160`; rebuild consumers together with these libraries because
 this setting changes the public tensor layout. MOSS requires an external
 `tokenizer.json` passed through `sd_ctx_params_t.tokenizer`.
