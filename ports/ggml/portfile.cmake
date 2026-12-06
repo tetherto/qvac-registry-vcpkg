@@ -23,11 +23,12 @@
 # OpenCL GROUP_NORM over every batch item and flash-attention query chunks at
 # the right output rows (#150): batched-CFG and 768x768 images on Adreno.
 # https://github.com/tetherto/qvac-ext-ggml/pull/150
+# MiniMax-H3 FlashAttention and BF16 projections on DGX Spark (#158).
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO tetherto/qvac-ext-ggml
-    REF ab9b3ef1b07d38587c7435ffb86f44839f82642a
-    SHA512 2d60a6ffea493e47c1977c8187229d669c1263d9ba89c5ba7a10cf6106adc5f20fcc8a2033fd6a748759cacbace771f86074298e1cbc521c0f237462fdf382ae
+    REF 0e034bf158440e94e4f7952e452a73e5f4127677
+    SHA512 b74168e387d94e0933830c943c0beb4ef196fb894084d5c3597d3de62a196cc8416082a433a49b37e9e9cbc7b279b442f32a342b1b6a54951b82d56ef4461e93
 )
 
 # --- GPU feature flags ---
@@ -76,6 +77,29 @@ if(GGML_CUDA)
         -DGGML_CUDA_FA=ON
         -DGGML_CUDA_FA_ALL_QUANTS=OFF
         -DGGML_CUDA_GRAPHS=OFF)
+endif()
+
+# The Linux ARM64 CUDA port targets SM121a. Fetch the same sources as GGML
+# before configure because vcpkg runs FetchContent in disconnected mode.
+set(GGML_CUDA_H3_FLASH_ATTN OFF)
+if(GGML_CUDA AND VCPKG_TARGET_IS_LINUX AND VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+    set(GGML_CUDA_H3_FLASH_ATTN ON)
+    vcpkg_from_github(
+        OUT_SOURCE_PATH SPARK_FLASH_SOURCE_PATH
+        REPO Dao-AILab/flash-attention
+        REF e2743ab5b3803bb672b16437ba98a3b1d4576c50
+        SHA512 ff187c6a6ffe43b7bd646714e6f4c5fcfc2b3896ecf3bc709c67b78d656b101091d093dab0e81dcf66dbc39c39dbfaa4be858ec5bfab8fa6d7c1c9bfeeffa78e
+    )
+    vcpkg_from_github(
+        OUT_SOURCE_PATH SPARK_CUTLASS_SOURCE_PATH
+        REPO NVIDIA/cutlass
+        REF 0d2b201e8c1c4a03efa6e9c468161916e2334725
+        SHA512 2b1bedeed963189dde1c005f11b413de0758543126f8163a5cadbcc1c264723345c14cef4c8d2fe5cea5578d08a5ef0c6ab252cbc4313e179d779f1c0b041fd4
+    )
+    list(APPEND GGML_CUDA_OPTIONS
+        -DGGML_CUDA_H3_FLASH_ATTN=ON
+        "-DFETCHCONTENT_SOURCE_DIR_GGML_SPARK_FLASH=${SPARK_FLASH_SOURCE_PATH}"
+        "-DFETCHCONTENT_SOURCE_DIR_GGML_SPARK_CUTLASS=${SPARK_CUTLASS_SOURCE_PATH}")
 endif()
 
 if(VCPKG_TARGET_IS_IOS)
@@ -217,6 +241,20 @@ file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/share")
 set(VCPKG_POLICY_MISMATCHED_NUMBER_OF_BINARIES enabled)
 
 file(INSTALL "${CMAKE_CURRENT_LIST_DIR}/usage" DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}")
-# The 2026-08-11 source tree ships no LICENSE file; install the fork's MIT
-# text (unchanged from the previous REF) from the port instead.
-vcpkg_install_copyright(FILE_LIST "${CMAKE_CURRENT_LIST_DIR}/LICENSE")
+set(license_files "${CMAKE_CURRENT_LIST_DIR}/LICENSE")
+if(GGML_CUDA_H3_FLASH_ATTN)
+    foreach(notice IN ITEMS flash-attention.txt cutlass-spark.txt)
+        set(installed_notice "${CURRENT_PACKAGES_DIR}/share/licenses/ggml/${notice}")
+        if(NOT EXISTS "${installed_notice}")
+            message(FATAL_ERROR "ggml: the Spark CUDA module is missing ${notice}")
+        endif()
+        file(SIZE "${installed_notice}" notice_size)
+        if(notice_size EQUAL 0)
+            message(FATAL_ERROR "ggml: ${notice} is empty")
+        endif()
+        set(package_notice "${CURRENT_PACKAGES_DIR}/share/${PORT}/${notice}")
+        file(RENAME "${installed_notice}" "${package_notice}")
+        list(APPEND license_files "${package_notice}")
+    endforeach()
+endif()
+vcpkg_install_copyright(FILE_LIST ${license_files})

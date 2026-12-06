@@ -5,6 +5,7 @@ vcpkg_from_github(
   # SIGSEGV/SIGFPE handlers unless marian::setInstallErrorHandlers(true) is called,
   # so a host process (a JVM, for one) keeps its own signal handlers.
   REF 00695e647c2422e40ad67e1b2b47562baf2dda7a
+  PATCHES respect-msvc-runtime.patch
   SHA512 b5ad0988cd7cfbe77d7eedcc5381b516bbebe860384bdd1b406c2d2d1ae702f1d0b29a3febcb27839f7e2ed30eaba434b207315ca9962a2017d9d291a86c4aca
 )
 
