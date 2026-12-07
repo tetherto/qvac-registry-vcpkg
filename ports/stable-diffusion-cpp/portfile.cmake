@@ -22,14 +22,16 @@
 # Metal GroupNorm fix for batched CFG (engine PR #73), plus FLUX.2 Core ML
 # iOS loading and reference denoising (engine PRs #87 and #88), and the
 # MiniMax-H3 Automatic EasyCache policy on DGX Spark (engine PR #86).
+# This revision also includes Adreno FlashAttention and quantization fixes
+# (engine PR #89) and preserves explicit Spark cache thresholds (engine PR #93).
 # WebP/WebM support auto-disables: upstream vendors them as git submodules
 # under thirdparty/, which GitHub REF tarballs do not contain
 # (SD_WEBP_DEFAULT/SD_WEBM_DEFAULT fall back to OFF).
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO tetherto/qvac-ext-stable-diffusion.cpp
-    REF 51de6729165d6a4710eb97ba380cf100a5fe3fef
-    SHA512 66f7d5177a560321ce0bec86feb391c755be8638e1d662a2e586428cffc32eea5ce647b050e50ef1a5fa162f3eaf817b91d198a988bf78752b1c21df8537b3dd
+    REF 82b299525fbd3e67932828709b4b8dae0866d252
+    SHA512 0ec53ec5b52a461a7a2456f34d0c3b304b7c8a0b04219337bdb6ddfc28522bd68855e44f874fc0123d7b425e24c7bf910b2d7725347c219e0871cf8ad56a805e
 )
 
 # Only build Release — debug builds are not needed for the prebuild and can
