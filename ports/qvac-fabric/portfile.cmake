@@ -202,11 +202,11 @@ if(BUILD_CUDA_BACKEND)
     endif()
     message(WARNING "qvac-fabric: building with unpinned CUDA ${QVAC_NVCC_VERSION}, port expects ${QVAC_CUDA_NVCC_VERSION}. Not for release builds.")
   endif()
-  message(STATUS "qvac-fabric: cuda-backend ON, nvcc ${NVCC_EXECUTABLE} (V${QVAC_NVCC_VERSION}), arch ${QVAC_CUDA_ARCHS}")
   # Flash attention K/V cache type pairs: ggml's default list plus q8_0-q4_0,
   # f16-q8_0, f16-q4_0 and q4_1-q4_1. "all" pushes the win32-x64 and
   # linux-x64-cuda npm packages past the 190 MB publish cap.
   set(QVAC_CUDA_FA_QUANTS "q4_0-q4_0\;q8_0-q8_0\;f16-f16\;bf16-bf16\;f8_e4m3-f8_e4m3\;q8_0-q4_0\;f16-q8_0\;f16-q4_0\;q4_1-q4_1")
+  message(STATUS "qvac-fabric: cuda-backend ON, nvcc ${NVCC_EXECUTABLE} (V${QVAC_NVCC_VERSION}), arch ${QVAC_CUDA_ARCHS}, FA quants ${QVAC_CUDA_FA_QUANTS}")
 
   list(APPEND PLATFORM_OPTIONS
     -DGGML_CUDA=ON
