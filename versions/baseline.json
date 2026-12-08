@@ -16,6 +16,10 @@
       "baseline": "onnxruntime",
       "port-version": 0
     },
+    "fabric-indictrans": {
+      "baseline": "0.1.0",
+      "port-version": 0
+    },
     "fuzztest": {
       "baseline": "2026-06-29",
       "port-version": 0
