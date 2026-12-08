@@ -57,7 +57,7 @@
       "port-version": 0
     },
     "qvac-fabric": {
-      "baseline": "12429.1.0",
+      "baseline": "12429.2.0",
       "port-version": 0
     },
     "qvac-lib-inference-addon-cpp": {
@@ -90,7 +90,7 @@
     },
     "stable-diffusion-cpp": {
       "baseline": "2026-11-01",
-      "port-version": 7
+      "port-version": 8
     },
     "tokenizers-cpp": {
       "baseline": "0.1.1",

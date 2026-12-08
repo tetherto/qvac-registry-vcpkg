@@ -1,12 +1,12 @@
 # stable-diffusion.cpp vcpkg overlay port
 #
-# Build the engine from the merged Fabric tree against the registry ggml port.
+# Build the engine from the pinned Fabric tree against the registry ggml port.
 # The latter supplies the 160-byte tensor ABI and diffusion GPU backends.
 vcpkg_from_github(
     OUT_SOURCE_PATH FABRIC_SOURCE_PATH
     REPO tetherto/qvac-fabric-llm.cpp
-    REF d72fdfcf70fd3f1747caa8b8bbdbb2265b8f80e3
-    SHA512 120f2d865cd9043dbec9d6360923c3804f66a9c5fa14b58796a323aa11f8cf9f01b1cc828ba33805e45620ae0cefc504e97ec75a075f67720f3950aaf8e2b530
+    REF 70f73cbfa47d5d1060391982175b46380f75abe7
+    SHA512 e1c97381db551b1c0cbda55e74834d78165ef4fd6f95cb876ab76d248c6f497ad57c8fd231fdea090889cc14cc6b8124436bf0c116d80699731cb4654eda703a
 )
 set(SOURCE_PATH "${FABRIC_SOURCE_PATH}/engines/diffusion")
 
