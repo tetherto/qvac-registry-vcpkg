@@ -1,0 +1,70 @@
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+PORT = pathlib.Path(__file__).resolve().parents[1] / "ports" / "qvac-fabric"
+
+
+@unittest.skipUnless(shutil.which("cmake"), "CMake required")
+class SparkProvisioning(unittest.TestCase):
+    def run_configuration(self, cuda, jetson, linux, architecture, expected):
+        with tempfile.TemporaryDirectory() as directory:
+            script = pathlib.Path(directory) / "test.cmake"
+            script.write_text('''
+cmake_minimum_required(VERSION 3.25)
+function(vcpkg_from_github)
+    cmake_parse_arguments(source "" "OUT_SOURCE_PATH;REPO;REF;SHA512" "" ${ARGN})
+    string(LENGTH "${source_REF}" revision_length)
+    string(LENGTH "${source_SHA512}" checksum_length)
+    if(NOT revision_length EQUAL 40 OR NOT checksum_length EQUAL 128)
+        message(FATAL_ERROR "Dependency must have an immutable revision and checksum")
+    endif()
+    set(${source_OUT_SOURCE_PATH} "/fixture/${source_REPO}" PARENT_SCOPE)
+endfunction()
+set(PLATFORM_OPTIONS existing-option)
+include("${PORT}/spark-attention.cmake")
+if(EXPECTED)
+    set(expected_options existing-option -DGGML_CUDA_H3_FLASH_ATTN=ON
+        -DFETCHCONTENT_SOURCE_DIR_GGML_SPARK_FLASH=/fixture/Dao-AILab/flash-attention
+        -DFETCHCONTENT_SOURCE_DIR_GGML_SPARK_CUTLASS=/fixture/NVIDIA/cutlass)
+    if(NOT PLATFORM_OPTIONS STREQUAL expected_options)
+        message(FATAL_ERROR "Unexpected Spark options: ${PLATFORM_OPTIONS}")
+    endif()
+else()
+    if(NOT PLATFORM_OPTIONS STREQUAL "existing-option" OR
+       DEFINED SPARK_FLASH_SOURCE_PATH OR DEFINED SPARK_CUTLASS_SOURCE_PATH)
+        message(FATAL_ERROR "Spark dependencies provisioned for unsupported configuration")
+    endif()
+endif()
+''')
+            result = subprocess.run([
+                "cmake", "-DPORT=" + str(PORT),
+                "-DBUILD_CUDA_BACKEND=" + cuda,
+                "-DBUILD_CUDA_JETSON_BACKEND=" + jetson,
+                "-DVCPKG_TARGET_IS_LINUX=" + linux,
+                "-DVCPKG_TARGET_ARCHITECTURE=" + architecture,
+                "-DEXPECTED=" + expected, "-P", str(script),
+            ], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_linux_arm64_cuda(self):
+        self.run_configuration("ON", "OFF", "ON", "arm64", "ON")
+
+    def test_jetson(self):
+        self.run_configuration("ON", "ON", "ON", "arm64", "OFF")
+
+    def test_cpu_only(self):
+        self.run_configuration("OFF", "OFF", "ON", "arm64", "OFF")
+
+    def test_linux_x64(self):
+        self.run_configuration("ON", "OFF", "ON", "x64", "OFF")
+
+    def test_non_linux(self):
+        self.run_configuration("ON", "OFF", "OFF", "arm64", "OFF")
+
+
+if __name__ == "__main__":
+    unittest.main()

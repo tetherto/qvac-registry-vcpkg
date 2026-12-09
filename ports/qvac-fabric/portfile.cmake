@@ -1,8 +1,8 @@
 vcpkg_from_github(
   OUT_SOURCE_PATH SOURCE_PATH
   REPO tetherto/qvac-fabric-llm.cpp
-  REF a70336d67d1bbf6ea102bf3f6e39865e9f0a5f06
-  SHA512 e227ed8128411aab691a1c9516adfe07135a0af5e62bd8a9e4e0a6ae6972e14a3440e8c2c9139293608623ca111f3793e1f2de9c7d9c0ee12b3ee9cdf9db7de5
+  REF 6f1681a087ffbd553ccddde17934a95cf9654591
+  SHA512 0bef72b037d538e293cb425fe1e082619593e37aff1f7cde9bdc03c196e40f5e02a82c9009d53b6fecb7c6feb9918ae03b6143f65370677f8fe4d774542bd47a
 )
 
 # Upstream CMake options only — passed through to vcpkg_cmake_configure.
@@ -258,6 +258,8 @@ if(BUILD_CUDA_BACKEND)
       "-DCMAKE_CUDA_FLAGS=-allow-unsupported-compiler -Xfatbin=-compress-all")
   endif()
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/spark-attention.cmake")
 
 # XDNA (AMD NPU) backend, opt-in via 'xdna-backend': a runtime-loaded module
 # importing the shared GGML core, with its own embedded CPU backend.
@@ -545,6 +547,17 @@ endforeach()
 set(QVAC_LICENSE_FILES "${SOURCE_PATH}/LICENSE")
 if(QVAC_CUTLASS_SOURCE_PATH)
   list(APPEND QVAC_LICENSE_FILES "${QVAC_CUTLASS_SOURCE_PATH}/LICENSE.txt")
+endif()
+if(SPARK_FLASH_SOURCE_PATH)
+  foreach(notice IN ITEMS flash-attention.txt cutlass-spark.txt)
+    set(installed_notice "${CURRENT_PACKAGES_DIR}/share/licenses/ggml/${notice}")
+    if(NOT EXISTS "${installed_notice}")
+      message(FATAL_ERROR "qvac-fabric: the Spark CUDA module is missing ${notice}")
+    endif()
+    set(package_notice "${CURRENT_PACKAGES_DIR}/share/${PORT}/${notice}")
+    file(RENAME "${installed_notice}" "${package_notice}")
+    list(APPEND QVAC_LICENSE_FILES "${package_notice}")
+  endforeach()
 endif()
 if(BUILD_XDNA_BACKEND)
   list(APPEND QVAC_LICENSE_FILES

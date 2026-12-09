@@ -46,3 +46,9 @@ directory (coreml_ffn_cache, default $LLAMA_CACHE/coreml-ffn or
 ~/Library/Caches/llama.cpp/coreml-ffn): about 1.6 GB for Qwen3.5-4B, 3.2 GB
 for 9B and 4.5-9 GB for Qwen3.8-27B. See docs/coreml-ffn.md in
 qvac-fabric-llm.cpp.
+
+Linux ARM64 cuda-backend builds include the Spark H3 attention path.
+GGML_CUDA_H3_FLASH_ATTN=1 enables it at runtime; unsupported inputs use the
+standard CUDA path. Jetson and x64 builds do not enable this specialization.
+Ship flash-attention.txt and cutlass-spark.txt from share/qvac-fabric with
+the ARM64 CUDA module.
