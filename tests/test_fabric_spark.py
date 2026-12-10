@@ -66,5 +66,62 @@ endif()
         self.run_configuration("ON", "OFF", "OFF", "arm64", "OFF")
 
 
+@unittest.skipUnless(shutil.which("cmake"), "CMake required")
+class SparkNotices(unittest.TestCase):
+    def run_install(self, root, enabled):
+        port = (PORT / "portfile.cmake").read_text()
+        start = port.index("if(SPARK_FLASH_SOURCE_PATH)")
+        end = port.index("if(BUILD_XDNA_BACKEND)", start)
+        script = root / "install.cmake"
+        script.write_text(
+            'set(PORT qvac-fabric)\n'
+            'set(QVAC_LICENSE_FILES original-license)\n' + port[start:end] +
+            '\nfile(WRITE "${CURRENT_PACKAGES_DIR}/licenses.txt" "${QVAC_LICENSE_FILES}")\n'
+        )
+        return subprocess.run([
+            "cmake", "-DCURRENT_PACKAGES_DIR=" + str(root),
+            "-DSPARK_FLASH_SOURCE_PATH=" + ("flash" if enabled else ""),
+            "-P", str(script),
+        ], capture_output=True, text=True)
+
+    def write_notices(self, root, names):
+        source = root / "share/licenses/ggml"
+        source.mkdir(parents=True)
+        for name in names:
+            (source / name).write_text(name + " license text")
+
+    def test_creates_destination_and_retains_license_text(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            names = ["flash-attention.txt", "cutlass-spark.txt"]
+            self.write_notices(root, names)
+            result = self.run_install(root, True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.check_installed_notices(root, names)
+
+    def check_installed_notices(self, root, names):
+        licenses = (root / "licenses.txt").read_text().split(";")
+        self.assertIn("original-license", licenses)
+        for name in names:
+            installed = root / "share/qvac-fabric" / name
+            self.assertEqual(installed.read_text(), name + " license text")
+            self.assertIn(str(installed), licenses)
+
+    def test_missing_notice_fails_packaging(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            self.write_notices(root, ["flash-attention.txt"])
+            result = self.run_install(root, True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("missing cutlass-spark.txt", result.stderr)
+
+    def test_disabled_specialization_does_not_require_notices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            result = self.run_install(root, False)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((root / "licenses.txt").read_text(), "original-license")
+
+
 if __name__ == "__main__":
     unittest.main()
