@@ -559,6 +559,14 @@ if(SPARK_FLASH_SOURCE_PATH)
     file(RENAME "${installed_notice}" "${package_notice}")
     list(APPEND QVAC_LICENSE_FILES "${package_notice}")
   endforeach()
+  foreach(license_directory IN ITEMS
+      "${CURRENT_PACKAGES_DIR}/share/licenses/ggml"
+      "${CURRENT_PACKAGES_DIR}/share/licenses")
+    file(GLOB remaining_licenses "${license_directory}/*")
+    if(NOT remaining_licenses)
+      file(REMOVE_RECURSE "${license_directory}")
+    endif()
+  endforeach()
 endif()
 if(BUILD_XDNA_BACKEND)
   list(APPEND QVAC_LICENSE_FILES

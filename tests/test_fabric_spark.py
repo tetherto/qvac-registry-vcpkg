@@ -107,6 +107,35 @@ class SparkNotices(unittest.TestCase):
             self.assertEqual(installed.read_text(), name + " license text")
             self.assertIn(str(installed), licenses)
 
+    def test_removes_empty_license_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            self.write_notices(root, ["flash-attention.txt", "cutlass-spark.txt"])
+            result = self.run_install(root, True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse((root / "share/licenses").exists())
+
+    def test_preserves_other_ggml_notices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            self.write_notices(root, ["flash-attention.txt", "cutlass-spark.txt", "other.txt"])
+            result = self.run_install(root, True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((root / "share/licenses/ggml/other.txt").read_text(),
+                             "other.txt license text")
+
+    def test_preserves_sibling_license_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            self.write_notices(root, ["flash-attention.txt", "cutlass-spark.txt"])
+            sibling = root / "share/licenses/other"
+            sibling.mkdir()
+            (sibling / "LICENSE").write_text("other license")
+            result = self.run_install(root, True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse((root / "share/licenses/ggml").exists())
+            self.assertEqual((sibling / "LICENSE").read_text(), "other license")
+
     def test_missing_notice_fails_packaging(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
