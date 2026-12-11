@@ -1,0 +1,31 @@
+{
+  "name": "fabric-indictrans",
+  "version": "0.1.0",
+  "description": "Static IndicTrans engine from QVAC Fabric, using the existing IndicTrans GGML checkpoint format",
+  "homepage": "https://github.com/tetherto/qvac-fabric-llm.cpp",
+  "license": "MIT",
+  "dependencies": [
+    {
+      "name": "qvac-fabric",
+      "default-features": false,
+      "version>=": "12429.2.0"
+    },
+    "sentencepiece",
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ],
+  "features": {
+    "opencl": {
+      "description": "Allow automatic selection of registered OpenCL devices"
+    },
+    "test-hooks": {
+      "description": "Expose the compute thread cap used by the addon tests"
+    }
+  }
+}
