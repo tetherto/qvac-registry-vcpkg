@@ -1,39 +1,14 @@
 # stable-diffusion.cpp vcpkg overlay port
 #
-# Builds the stable-diffusion.cpp inference library and links against the
-# system-installed ggml (provided by the separate ggml overlay port, pinned
-# from the same engine branch date).
-#
-# Installed artefacts:
-#   include/stable-diffusion.h   (main C API)
-#   lib/libstable-diffusion.a    (static library)
-#   share/stable-diffusion-cpp/  (CMake package config)
-#
-# GPU backend selection is handled at runtime via ggml's backend registry;
-# on Android and desktop Linux the GPU backends are dlopen'd modules
-# (hybrid GGML_BACKEND_DL, see the ggml port).
-#
-# 2026-11-01 engine with guarded per-context VAE/H3 controls (engine PR #64),
-# Flux.2 VAE convolution fixes (engine PRs #65, #67) and optional Core ML
-# UNet/TAE decoder sidecars (engine PR #69, SD_COREML, off by default),
-# Flux.2 Metal VAE probing (engine PR #70), Strix H3 integration/docs
-# (engine PR #72), Fibo reference-image capability reporting (engine PR #74),
-# the SDXL Core ML UNet sidecar with chunked and mixed-bit models and the
-# Metal GroupNorm fix for batched CFG (engine PR #73), plus FLUX.2 Core ML
-# iOS loading and reference denoising (engine PRs #87 and #88), and the
-# MiniMax-H3 Automatic EasyCache policy on DGX Spark (engine PR #86).
-# This revision also includes Adreno FlashAttention and quantization fixes
-# (engine PR #89), Qwen-Image-2.1 Core ML support (engine PR #91), and
-# the fix to preserve explicit Spark cache thresholds (engine PR #93).
-# WebP/WebM support auto-disables: upstream vendors them as git submodules
-# under thirdparty/, which GitHub REF tarballs do not contain
-# (SD_WEBP_DEFAULT/SD_WEBM_DEFAULT fall back to OFF).
+# Build the engine from the pinned Fabric tree against the registry ggml port.
+# The latter supplies the 160-byte tensor ABI and diffusion GPU backends.
 vcpkg_from_github(
-    OUT_SOURCE_PATH SOURCE_PATH
-    REPO tetherto/qvac-ext-stable-diffusion.cpp
-    REF e3be5a483a75421df32f44cda787b8baf57d2d9a
-    SHA512 793a66d813f0f1bc99e1016baaedd894b21e0d0318c729eda894ea5756aaf95dfa92fe497a55ee2bee07ab30b047d8b121337715548f37e8fa8da05e82cc84b0
+    OUT_SOURCE_PATH FABRIC_SOURCE_PATH
+    REPO tetherto/qvac-fabric-llm.cpp
+    REF 70f73cbfa47d5d1060391982175b46380f75abe7
+    SHA512 e1c97381db551b1c0cbda55e74834d78165ef4fd6f95cb876ab76d248c6f497ad57c8fd231fdea090889cc14cc6b8124436bf0c116d80699731cb4654eda703a
 )
+set(SOURCE_PATH "${FABRIC_SOURCE_PATH}/engines/diffusion")
 
 # Only build Release — debug builds are not needed for the prebuild and can
 # fail with MSVC iterator-debug-level mismatches.
