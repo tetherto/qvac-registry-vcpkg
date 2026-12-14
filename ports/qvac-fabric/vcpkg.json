@@ -1,8 +1,9 @@
 {
   "name": "qvac-fabric",
   "version": "12429.3.0",
+  "port-version": 1,
   "description": "LLM inference in C/C++",
-  "homepage": "https://github.com/tetherto/qvac-fabric-llm.cpp",
+  "homepage": "https://github.com/tetherto/qvac-fabric",
   "license": "MIT",
   "dependencies": [
     {
