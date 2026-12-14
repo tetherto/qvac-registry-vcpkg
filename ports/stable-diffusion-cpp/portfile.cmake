@@ -4,9 +4,9 @@
 # The latter supplies the 160-byte tensor ABI and diffusion GPU backends.
 vcpkg_from_github(
     OUT_SOURCE_PATH FABRIC_SOURCE_PATH
-    REPO tetherto/qvac-fabric-llm.cpp
+    REPO tetherto/qvac-fabric
     REF 70f73cbfa47d5d1060391982175b46380f75abe7
-    SHA512 e1c97381db551b1c0cbda55e74834d78165ef4fd6f95cb876ab76d248c6f497ad57c8fd231fdea090889cc14cc6b8124436bf0c116d80699731cb4654eda703a
+    SHA512 2e4a1cb0ddd1900bb656c798691d0e7584198e31255759bc5a951db8f8200848cdf3c418be603bcfe563798b80b93888f71eed981412fa03278105ba7cde0f8e
 )
 set(SOURCE_PATH "${FABRIC_SOURCE_PATH}/engines/diffusion")
 
