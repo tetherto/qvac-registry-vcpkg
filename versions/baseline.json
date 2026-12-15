@@ -22,7 +22,7 @@
     },
     "ggml": {
       "baseline": "2026-11-01",
-      "port-version": 2
+      "port-version": 3
     },
     "hip": {
       "baseline": "7.13.0",
@@ -57,8 +57,8 @@
       "port-version": 0
     },
     "qvac-fabric": {
-      "baseline": "12429.1.0",
-      "port-version": 1
+      "baseline": "12429.3.0",
+      "port-version": 2
     },
     "qvac-lib-inference-addon-cpp": {
       "baseline": "1.7.0",
@@ -90,7 +90,7 @@
     },
     "stable-diffusion-cpp": {
       "baseline": "2026-11-01",
-      "port-version": 5
+      "port-version": 9
     },
     "tokenizers-cpp": {
       "baseline": "0.1.1",

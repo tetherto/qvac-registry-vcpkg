@@ -1,8 +1,8 @@
 vcpkg_from_github(
   OUT_SOURCE_PATH SOURCE_PATH
-  REPO tetherto/qvac-fabric-llm.cpp
+  REPO tetherto/qvac-fabric
   REF v${VERSION}
-  SHA512 ce55a2e16247be1b6f8ff74cad354524e9ea76353ae9c60a9f7aa7c742110ed04559af1848f55e893c67773bf1421a0c1cd23a2fd2b1afa884c88710c8d935ac
+  SHA512 99a06e2f930b6a738e6924d25023ad4b5427f4046ba9e4a484bd8266056b5222454dde395be4f1b42ac198858324cd369aa02c5ebad6a8d949dd7983b824b073
 )
 
 # Upstream CMake options only — passed through to vcpkg_cmake_configure.
@@ -38,6 +38,7 @@ vcpkg_check_features(
     rpc-server BUILD_RPC_SERVER
     rpc-rdma BUILD_RPC_RDMA
     xdna-backend BUILD_XDNA_BACKEND
+    coreml-ffn BUILD_COREML_FFN
 )
 
 # gpu-backends is default-on via default-features in vcpkg.json. CPU-only
@@ -78,6 +79,17 @@ elseif (VCPKG_TARGET_IS_OSX OR VCPKG_TARGET_IS_IOS)
   endif()
 else()
   list(APPEND PLATFORM_OPTIONS -DGGML_VULKAN=ON)
+endif()
+
+# Core ML FFN sidecar, opt-in via 'coreml-ffn' (vcpkg.json limits it to macOS
+# and iOS and pulls in gpu-backends and llama). Fabric links it against the
+# Metal backend, which Apple builds link statically (no GGML_BACKEND_DL). The
+# option also compiles GGML_METAL_CUSTOM_OPS into ggml-metal, so only consumers
+# that run the sidecar request it. LLAMA_COREML stays off: no EmbeddingGemma
+# sidecar.
+if(BUILD_COREML_FFN)
+  message(STATUS "qvac-fabric: coreml-ffn ON - building the Core ML FFN sidecar")
+  list(APPEND PLATFORM_OPTIONS -DLLAMA_COREML_FFN=ON)
 endif()
 
 # Android: always build CPU variants (NEON_DOTPROD, NEON_I8MM, etc.) and CPU
@@ -191,19 +203,19 @@ if(BUILD_CUDA_BACKEND)
     endif()
     message(WARNING "qvac-fabric: building with unpinned CUDA ${QVAC_NVCC_VERSION}, port expects ${QVAC_CUDA_NVCC_VERSION}. Not for release builds.")
   endif()
-  message(STATUS "qvac-fabric: cuda-backend ON, nvcc ${NVCC_EXECUTABLE} (V${QVAC_NVCC_VERSION}), arch ${QVAC_CUDA_ARCHS}")
+  # Flash attention K/V cache type pairs: ggml's default list plus q8_0-q4_0,
+  # f16-q8_0, f16-q4_0 and q4_1-q4_1. "all" pushes the win32-x64 and
+  # linux-x64-cuda npm packages past the 190 MB publish cap.
+  set(QVAC_CUDA_FA_QUANTS "q4_0-q4_0\;q8_0-q8_0\;f16-f16\;bf16-bf16\;f8_e4m3-f8_e4m3\;q8_0-q4_0\;f16-q8_0\;f16-q4_0\;q4_1-q4_1")
+  message(STATUS "qvac-fabric: cuda-backend ON, nvcc ${NVCC_EXECUTABLE} (V${QVAC_NVCC_VERSION}), arch ${QVAC_CUDA_ARCHS}, FA quants ${QVAC_CUDA_FA_QUANTS}")
 
   list(APPEND PLATFORM_OPTIONS
     -DGGML_CUDA=ON
     "-DCMAKE_CUDA_ARCHITECTURES=${QVAC_CUDA_ARCHS}"
     "-DCMAKE_CUDA_COMPILER=${NVCC_EXECUTABLE}"
-    # Graphs and flash attention stay on whatever ggml defaults to. The
-    # flash-attention K/V quant pairs are ggml's own GGML_CUDA_FA_QUANTS
-    # default, as in a llama.cpp build: that list only moves with the fabric
-    # source, which changes the port hash, so one cache identity is still one
-    # module.
     -DGGML_CUDA_GRAPHS=ON
-    -DGGML_CUDA_FA=ON)
+    -DGGML_CUDA_FA=ON
+    "-DGGML_CUDA_FA_QUANTS=${QVAC_CUDA_FA_QUANTS}")
   if(QVAC_CUDA_MODULE_SUFFIX)
     list(APPEND PLATFORM_OPTIONS "-DGGML_CUDA_MODULE_SUFFIX=${QVAC_CUDA_MODULE_SUFFIX}")
   endif()
@@ -230,10 +242,11 @@ if(BUILD_CUDA_BACKEND)
   endif()
   # Fabric's NVRTC pass fuses each graph's elementwise ops into generated
   # kernels (GGML_CUDA_NVRTC_FUSION=0 turns it off at run time). The module
-  # then links libnvrtc beside cudart and cuBLAS, and caches the kernels under
-  # ~/.cache/ggml-nvrtc. Linux CUDA 13 only: the Jetson and Windows modules
-  # are not built with it yet.
-  if(VCPKG_TARGET_IS_LINUX AND NOT BUILD_CUDA_JETSON_BACKEND)
+  # then links NVRTC beside cudart and cuBLAS, so the toolkit must include it,
+  # and caches the kernels under ~/.cache/ggml-nvrtc, or %LOCALAPPDATA%\ggml-nvrtc
+  # on Windows, where nvrtc64_*.dll loads from the same %CUDA_PATH%\bin\x64 as
+  # cudart. CUDA 13 only: the Jetson module is not built with it.
+  if((VCPKG_TARGET_IS_LINUX OR VCPKG_TARGET_IS_WINDOWS) AND NOT BUILD_CUDA_JETSON_BACKEND)
     list(APPEND PLATFORM_OPTIONS -DGGML_CUDA_NVRTC_FUSION=ON)
   endif()
   # The CUDA host compiler and -allow-unsupported-compiler come from the
@@ -246,6 +259,8 @@ if(BUILD_CUDA_BACKEND)
       "-DCMAKE_CUDA_FLAGS=-allow-unsupported-compiler -Xfatbin=-compress-all")
   endif()
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/spark-attention.cmake")
 
 # XDNA (AMD NPU) backend, opt-in via 'xdna-backend': a runtime-loaded module
 # importing the shared GGML core, with its own embedded CPU backend.
@@ -597,6 +612,26 @@ endforeach()
 set(QVAC_LICENSE_FILES "${SOURCE_PATH}/LICENSE")
 if(QVAC_CUTLASS_SOURCE_PATH)
   list(APPEND QVAC_LICENSE_FILES "${QVAC_CUTLASS_SOURCE_PATH}/LICENSE.txt")
+endif()
+if(SPARK_FLASH_SOURCE_PATH)
+  file(MAKE_DIRECTORY "${CURRENT_PACKAGES_DIR}/share/${PORT}")
+  foreach(notice IN ITEMS flash-attention.txt cutlass-spark.txt)
+    set(installed_notice "${CURRENT_PACKAGES_DIR}/share/licenses/ggml/${notice}")
+    if(NOT EXISTS "${installed_notice}")
+      message(FATAL_ERROR "qvac-fabric: the Spark CUDA module is missing ${notice}")
+    endif()
+    set(package_notice "${CURRENT_PACKAGES_DIR}/share/${PORT}/${notice}")
+    file(RENAME "${installed_notice}" "${package_notice}")
+    list(APPEND QVAC_LICENSE_FILES "${package_notice}")
+  endforeach()
+  foreach(license_directory IN ITEMS
+      "${CURRENT_PACKAGES_DIR}/share/licenses/ggml"
+      "${CURRENT_PACKAGES_DIR}/share/licenses")
+    file(GLOB remaining_licenses "${license_directory}/*")
+    if(NOT remaining_licenses)
+      file(REMOVE_RECURSE "${license_directory}")
+    endif()
+  endforeach()
 endif()
 if(BUILD_XDNA_BACKEND)
   list(APPEND QVAC_LICENSE_FILES
