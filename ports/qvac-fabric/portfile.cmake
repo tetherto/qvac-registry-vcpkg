@@ -1,8 +1,8 @@
 vcpkg_from_github(
   OUT_SOURCE_PATH SOURCE_PATH
-  REPO tetherto/qvac-fabric-llm.cpp
-  REF 69b68d2407ffc65037cf20919c52e105d22e821a
-  SHA512 eacc61d0d21654b7f6b565c5655647383d43627fb1c7c86442125f0c2d045ed5f4ca7c5154014d04cc2619ae31dbc4765851ed3080d87470661f460937c1e5c2
+  REPO tetherto/qvac-fabric
+  REF d7d26ad41fb677213db9d62bd46447d881543f41
+  SHA512 a6774a553c103c709f0b09ab85f0639093b583409eddb941d218b4aa4ef4cfcde9726d8ff009fd1817b0a451b84abaf7ef84dc1d5a0dbc3bae138b980fe3ad7d
 )
 
 # Upstream CMake options only — passed through to vcpkg_cmake_configure.
