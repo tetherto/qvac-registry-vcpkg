@@ -90,7 +90,7 @@
     },
     "stable-diffusion-cpp": {
       "baseline": "2026-11-01",
-      "port-version": 9
+      "port-version": 10
     },
     "tokenizers-cpp": {
       "baseline": "0.1.1",
