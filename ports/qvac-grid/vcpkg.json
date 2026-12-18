@@ -1,0 +1,14 @@
+{
+  "name": "qvac-grid",
+  "version-date": "2026-12-17",
+  "description": "Native Grid C++/LibTorch server binaries and packaged AOT kernels",
+  "homepage": "https://github.com/tetherto/qvac-grid",
+  "license": "Apache-2.0",
+  "supports": "linux & (x64 | arm64)",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    }
+  ]
+}
