@@ -55,23 +55,39 @@ def inventory(source, dist, supplement):
             approved[str(data.relative_to(dist))] = {"licenses": ["Apache-2.0"]}
         approved[str(file.relative_to(dist))] = {"licenses": ["Apache-2.0"]}
 
-    # Grid also installs the SM90 QSA indexer and hyperconnection modules
-    # beside the packages (lib/qvac-grid/<target>/*.so). Serving loads the
-    # copies inside the qwen4_exp package; accept a top-level copy only when it
-    # is byte-identical to a same-named kernel verified from a reviewed package.
+    # Grid also installs its QSA indexer and hyperconnection tvm-ffi modules
+    # beside the packages (lib/qvac-grid/<target>/*.so). Where a reviewed
+    # package ships the same module (SM90 qwen4_exp), the top-level copy must be
+    # byte-identical to it. Where none does (SM121), accept only a module the
+    # upstream spec declares for that target, licensed like a package kernel.
     verified = {}
     for relative, record in approved.items():
         parts = relative.split("/")
         if len(parts) == 5 and parts[4].endswith(".so"):
             verified.setdefault((parts[2], parts[4]), []).append((digest(dist / relative), record))
+    spec = json.loads((source / "kernels/specs/tvm_ffi_modules.json").read_text())
     for file in sorted((dist / "lib/qvac-grid").glob("*/*.so")):
         relative = str(file.relative_to(dist))
         target = file.parent.name
-        actual = digest(file)
-        for package_digest, record in verified.get((target, file.name), []):
-            if package_digest == actual:
-                approved[relative] = {**record, "duplicateOf": "reviewed package kernel"}
-                break
+        packaged = verified.get((target, file.name))
+        if packaged:
+            actual = digest(file)
+            for package_digest, record in packaged:
+                if package_digest == actual:
+                    approved[relative] = {**record, "duplicateOf": "reviewed package kernel"}
+                    break
+            continue
+        if not any(
+            target in module["targets"] and re.fullmatch(re.escape(module["output"]) + "_" + target + "[a-z]?\\.so", file.name)
+            for module in spec["modules"]
+        ):
+            continue
+        _, keys = licenses.classify(file.name)
+        for key in keys:
+            for text in licenses.LICENSES[key][1].split(","):
+                if not (dist / "share/qvac-grid/kernels/licenses" / text.strip()).is_file():
+                    raise ValueError("Missing kernel license: " + text.strip())
+        approved[relative] = {"licenses": [licenses.LICENSES[key][0] for key in keys], "module": "kernels/specs/tvm_ffi_modules.json"}
 
     records = {}
     for file in sorted(dist.rglob("*")):
