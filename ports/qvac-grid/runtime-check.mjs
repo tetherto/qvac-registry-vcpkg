@@ -5,6 +5,13 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 export const kernelFamilies = ['triton', 'flashinfer', 'deep-gemm', 'tilelang', 'cute-dsl']
+// Grid loads TileLang modules only on x86_64 (include/qvac_grid/kernels/tilelang_runtime.h
+// pins no other wheel), so arm64 checks the other families by default. Asking for
+// tilelang there still reports that no runtime library is approved.
+export const defaultKernelFamilies =
+  process.arch === 'arm64'
+    ? kernelFamilies.filter((family) => family !== 'tilelang')
+    : kernelFamilies
 const familyDistributions = {
   triton: [], // Every sidecar starts with Triton, including other kernel families.
   flashinfer: ['flashinfer-python'],
@@ -117,7 +124,7 @@ function execute(command, args, { env, timeout }) {
 export function checkRuntime(options = {}, run = execute) {
   const env = { ...process.env, ...options.env }
   const timeout = options.timeout ?? 30_000
-  const families = options.families ?? kernelFamilies
+  const families = options.families ?? defaultKernelFamilies
   const checks = []
   const add = (name, action) => {
     try {

@@ -59,3 +59,5 @@ The patched SGLang tree is not installed; prepare it at the revision and
 digest recorded in runtime-requirements.json. The server always uses the
 ptxas path it was compiled with (runtime-requirements.json defaults.ptxas).
 checkRuntime() in share/qvac-grid/runtime-check.mjs reports what is missing.
+On arm64 it leaves TileLang out of the default kernel families, since Grid
+loads TileLang modules only on x86_64.
