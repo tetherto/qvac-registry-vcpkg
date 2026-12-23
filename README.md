@@ -25,6 +25,10 @@ The `stable-diffusion-cpp` port builds `engines/diffusion` from
 this setting changes the public tensor layout. MOSS requires an external
 `tokenizer.json` passed through `sd_ctx_params_t.tokenizer`.
 
+### The Grid server: `qvac-grid`
+
+`qvac-grid` builds the [QVAC Grid](https://github.com/tetherto/qvac-grid) server and rank worker for Linux x64 and ARM64, with the AOT kernel packages of each GPU target feature, for the `@qvac/grid` npm platform packages. The default features cover every supported GPU of the CPU architecture (`sm90`, `sm103` and `sm120` on x64, `sm121` on ARM64), so one package serves all of them; the port builds Grid once per target. CUDA, LibTorch, NCCL, TVM-FFI and the compile-sidecar Python environment are host inputs located by upstream CMake, not vcpkg ports. LibTorch uses libstdc++, so build it with the stock Linux triplets, not libc++ triplets. The port's `usage` lists the environment variables it reads and the triplet `VCPKG_ENV_PASSTHROUGH` entries that track them in the binary-cache ABI, and Grid's `docs/BUILD.md` describes the reference toolchain.
+
 ## Prerequisites
 
 - [vcpkg](https://vcpkg.io/en/docs/getting-started.html) (manifest mode or classic)

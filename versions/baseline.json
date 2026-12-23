@@ -60,6 +60,10 @@
       "baseline": "12429.5.0",
       "port-version": 0
     },
+    "qvac-grid": {
+      "baseline": "2026-12-23",
+      "port-version": 0
+    },
     "qvac-lib-inference-addon-cpp": {
       "baseline": "1.7.0",
       "port-version": 0
