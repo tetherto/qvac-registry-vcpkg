@@ -27,7 +27,7 @@ this setting changes the public tensor layout. MOSS requires an external
 
 ### The Grid server: `qvac-grid`
 
-`qvac-grid` builds the [QVAC Grid](https://github.com/tetherto/qvac-grid) server and rank worker for Linux x64 and ARM64, optionally with the target's AOT kernel packages, for the `@qvac/grid` npm platform packages. CUDA, LibTorch, NCCL, TVM-FFI and the compile-sidecar Python environment are host inputs located by upstream CMake, not vcpkg ports. LibTorch uses libstdc++, so build it with the stock Linux triplets, not libc++ triplets. Set at least `QVAC_GRID_CUDA_ARCH`, `QVAC_GRID_TVM_FFI_ROOT` and `Torch_DIR` or `CMAKE_PREFIX_PATH`, and list the variables the port reads in `VCPKG_KEEP_ENV_VARS`. The portfile documents every variable, and Grid's `docs/BUILD.md` describes the reference toolchain.
+`qvac-grid` builds the [QVAC Grid](https://github.com/tetherto/qvac-grid) server and rank worker for Linux x64 and ARM64, with the AOT kernel packages of each GPU target feature, for the `@qvac/grid` npm platform packages. The default features cover every supported GPU of the CPU architecture (`sm90`, `sm103` and `sm120` on x64, `sm121` on ARM64), so one package serves all of them; the port builds Grid once per target. CUDA, LibTorch, NCCL, TVM-FFI and the compile-sidecar Python environment are host inputs located by upstream CMake, not vcpkg ports. LibTorch uses libstdc++, so build it with the stock Linux triplets, not libc++ triplets. The port's `usage` lists the environment variables it reads and the triplet `VCPKG_ENV_PASSTHROUGH` entries that track them in the binary-cache ABI, and Grid's `docs/BUILD.md` describes the reference toolchain.
 
 ## Prerequisites
 

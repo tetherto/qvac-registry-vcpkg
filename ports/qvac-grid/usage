@@ -3,11 +3,59 @@ qvac-grid installs the native server next to its rank worker:
     bin/qvac_grid_server
     bin/qvac_grid_rank_worker
 
-Pass --artifacts the package root, which contains the architecture
-directory and registry/models.json:
+and one kernel package directory per GPU target feature, beside the model
+registry and model defaults they share:
 
-    lib/qvac-grid/
+    lib/qvac-grid/sm90/          (feature sm90, default on x64)
+    lib/qvac-grid/sm103/         (feature sm103, default on x64)
+    lib/qvac-grid/sm120/         (feature sm120, default on x64)
+    lib/qvac-grid/sm121/         (feature sm121, default on arm64)
+    lib/qvac-grid/registry/models.json
+
+Pass --artifacts the directory of the GPU's target, for example
+lib/qvac-grid/sm120 for compute capability 12.0. The server serves the
+target of its device and finds the registry in the parent directory.
+share/qvac-grid/runtime-requirements.json lists the installed targets in
+cudaArchs. Disable default features to build fewer targets.
 
 The server looks for qvac_grid_rank_worker beside its own executable, or at
 QVAC_GRID_RANK_WORKER. CUDA, LibTorch, and NCCL are host libraries and are not
 bundled in this port.
+
+Build inputs come from the environment: Torch_DIR or CMAKE_PREFIX_PATH,
+QVAC_GRID_TVM_FFI_ROOT and QVAC_GRID_FLASHINFER_ROOT (required), and
+QVAC_GRID_CUDA_ROOT, QVAC_GRID_NCCL_ROOT, QVAC_GRID_ZMQ_ROOT,
+QVAC_GRID_MSGPACK_ROOT, QVAC_GRID_XGRAMMAR_ROOT and QVAC_GRID_DEEP_GEMM_ROOT
+(optional). Kernel sub-builds run alongside the main build, each nvcc with
+QVAC_GRID_KERNEL_COMPILE_THREADS threads (default 8); on hosts with little
+memory, lower it together with VCPKG_MAX_CONCURRENCY and
+CMAKE_BUILD_PARALLEL_LEVEL (the sub-builds' job count). They do not change
+the build output. VCPKG_KEEP_ENV_VARS only preserves values; it does not track them
+in the binary-cache ABI. Track the toolchain in the Linux triplet:
+
+    if(PORT STREQUAL "qvac-grid")
+      list(APPEND VCPKG_ENV_PASSTHROUGH
+        Torch_DIR CMAKE_PREFIX_PATH
+        QVAC_GRID_TVM_FFI_ROOT QVAC_GRID_FLASHINFER_ROOT QVAC_GRID_CUDA_ROOT
+        QVAC_GRID_NCCL_ROOT QVAC_GRID_ZMQ_ROOT QVAC_GRID_MSGPACK_ROOT
+        QVAC_GRID_XGRAMMAR_ROOT QVAC_GRID_DEEP_GEMM_ROOT)
+    endif()
+
+The paths identify the toolchain, not its contents: change a path when its
+contents change.
+
+Kernels that are not packaged (Triton, DeepGEMM, TileLang, CuTe DSL) are
+compiled on first use by share/qvac-grid/tools/aot/triton_compile_sidecar.py
+in the pinned Python environment. The server's compiled-in defaults for the
+sidecar point at this build's interpreter, vcpkg build tree and CUDA toolkit,
+which a binary-cache restore or --clean-after-build does not keep. Set them
+when serving:
+
+    QVAC_GRID_TRITON_COMPILE_SCRIPT        <prefix>/share/qvac-grid/tools/aot/triton_compile_sidecar.py
+    QVAC_GRID_TRITON_COMPILE_PYTHON        the pinned Python interpreter
+    QVAC_GRID_TRITON_COMPILE_SGLANG_SOURCE the patched SGLang source tree
+
+The patched SGLang tree is not installed; prepare it at the revision and
+digest recorded in runtime-requirements.json. The server always uses the
+ptxas path it was compiled with (runtime-requirements.json defaults.ptxas).
+checkRuntime() in share/qvac-grid/runtime-check.mjs reports what is missing.

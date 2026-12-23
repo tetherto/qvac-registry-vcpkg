@@ -42,6 +42,11 @@ def inventory(source, dist, supplement):
                 if not (dist / "share/qvac-grid/kernels/licenses" / text).is_file():
                     raise ValueError("Missing kernel license: " + text)
             binary = file.parent / record["file"]
+            if record.get("shared"):
+                # Stored once per target (Grid tools/aot/package_layout.py).
+                if not re.fullmatch(r"[0-9a-f]{64}", record["sha256"]):
+                    raise ValueError("Invalid shared kernel record: " + record["file"])
+                binary = file.parent.parent / "_shared" / record["sha256"] / record["file"]
             if binary.stat().st_size != record["bytes"] or digest(binary) != record["sha256"]:
                 raise ValueError("Kernel integrity mismatch: " + str(binary))
             approved[str(binary.relative_to(dist))] = {"licenses": [licenses.LICENSES[key][0] for key in keys]}
@@ -63,8 +68,9 @@ def inventory(source, dist, supplement):
     verified = {}
     for relative, record in approved.items():
         parts = relative.split("/")
-        if len(parts) == 5 and parts[4].endswith(".so"):
-            verified.setdefault((parts[2], parts[4]), []).append((digest(dist / relative), record))
+        # lib/qvac-grid/<target>/<package>/<file> or lib/qvac-grid/<target>/_shared/<sha256>/<file>
+        if (len(parts) == 5 or (len(parts) == 6 and parts[3] == "_shared")) and parts[-1].endswith(".so"):
+            verified.setdefault((parts[2], parts[-1]), []).append((digest(dist / relative), record))
     spec = json.loads((source / "kernels/specs/tvm_ffi_modules.json").read_text())
     for file in sorted((dist / "lib/qvac-grid").glob("*/*.so")):
         relative = str(file.relative_to(dist))

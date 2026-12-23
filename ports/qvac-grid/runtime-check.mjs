@@ -152,9 +152,10 @@ export function checkRuntime(options = {}, run = execute) {
       )
     const data = JSON.parse(fs.readFileSync(file, 'utf8'))
     if (
-      data.schemaVersion !== 2 ||
+      data.schemaVersion !== 3 ||
       data.arch !== process.arch ||
-      !data.cudaArch ||
+      !Array.isArray(data.cudaArchs) ||
+      !data.cudaArchs.length ||
       !data.cudaVersion ||
       !data.sglangSourceDigest ||
       !data.distributions
@@ -181,10 +182,7 @@ export function checkRuntime(options = {}, run = execute) {
     const root = path.join(dist, 'lib/qvac-grid')
     const manifests = findNamedFiles(root, 'manifest.json')
     if (!manifests.length) {
-      const origin = metadata.aotKernels ? 'AOT build' : 'server-only build'
-      throw new Error(
-        `No Grid kernel package is installed for this ${origin}; supply a matching package before inference`
-      )
+      throw new Error('No Grid kernel package is installed; reinstall the Grid platform package')
     }
     return manifests.map((file) => path.relative(root, file))
   })
@@ -243,14 +241,16 @@ export function checkRuntime(options = {}, run = execute) {
           `PyTorch CUDA ${gpu.version} does not match build CUDA ${metadata.cudaVersion}`
         )
       }
-      const expectedCapability = cudaCapability(metadata.cudaArch)
       const capabilities = (gpu.capabilities ?? []).map((item) => item.join(''))
-      if (!capabilities.includes(expectedCapability)) {
+      const cudaArchs = metadata.cudaArchs.filter((arch) =>
+        capabilities.includes(cudaCapability(arch))
+      )
+      if (!cudaArchs.length) {
         throw new Error(
-          `Grid targets ${metadata.cudaArch}; detected CUDA capabilities ${capabilities.join(', ') || 'none'}`
+          `Grid targets ${metadata.cudaArchs.join(', ')}; detected CUDA capabilities ${capabilities.join(', ') || 'none'}`
         )
       }
-      return { cudaVersion: gpu.version, cudaArch: metadata.cudaArch, capabilities }
+      return { cudaVersion: gpu.version, cudaArchs, capabilities }
     })
   }
   const compilerCommands = new Set()
