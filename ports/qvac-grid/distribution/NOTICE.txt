@@ -1,0 +1,44 @@
+Additional notices for the npm Grid server distribution
+
+The Apache-2.0 license of Grid does not replace the licenses of its dependencies.
+Keep share/qvac-grid/NOTICE and share/qvac-grid/kernels/licenses with the binaries.
+
+cppzmq headers are compiled into the server and worker under MIT. Their copyright,
+permission notice and disclaimer are reproduced in cppzmq.txt.
+Source: https://github.com/zeromq/cppzmq
+
+The server's JPEG image decoder uses the deployment's libjpeg-turbo/IJG library.
+This software is based in part on the work of the Independent JPEG Group.
+Source: https://libjpeg-turbo.org/
+
+GNU libunistring is dynamically linked, supplied by the deployment, and used
+under LGPL-3.0-or-later. Copyright (C) Free Software Foundation, Inc.
+Source: https://www.gnu.org/software/libunistring/
+LGPL-3.0.txt and GPL-3.0.txt accompany the application as required by LGPLv3
+section 4. Users may replace the shared library with a compatible modified
+version. Nothing in Grid's terms restricts modification of the library or
+reverse engineering for debugging such modifications. No libunistring binary
+is included in the npm package; distributors bundling it must also meet its
+source-distribution obligations.
+
+ZeroMQ is also dynamically linked and supplied by the deployment. The Ubuntu
+22.04 reference build uses 4.3.4 (LGPL-3.0-or-later with the upstream linking
+exception), rather than the MPL-2.0 license of newer releases. The exception
+permits distributing an executable linked with independent modules under the
+modules' respective terms. No ZeroMQ binary is bundled. Its upstream COPYING
+and COPYING.LESSER govern any separate redistribution of the library:
+https://github.com/zeromq/libzmq/tree/v4.3.4
+
+CUDA, cuBLAS, NVRTC, NCCL, LibTorch, TVM-FFI, and compiler/DSL wheels are
+deployment inputs, not files in this npm distribution. In particular the
+NVIDIA CuTe DSL runtime and CuTe DSL generated outputs must not be added to it.
+NVIDIA's terms apply separately to the deployment's installation and use:
+https://docs.nvidia.com/cutlass/latest/media/docs/pythonDSL/license.html
+https://docs.nvidia.com/cuda/archive/13.0.2/eula/index.html
+In particular, the nvidia-nccl-cu13 2.30.7 wheel declares
+LicenseRef-NVIDIA-Proprietary. The BSD license of the NCCL source repository
+must not be substituted for the terms accompanying that vendor binary wheel.
+
+The separate npm dependencies of @qvac/grid and @qvac/llm-grid retain their own
+license files. Model weights and user-generated runtime caches are not part
+of this distribution. Redistributing either requires a separate review.
